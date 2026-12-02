@@ -63,7 +63,7 @@ async function mobileFetch<T>(path: string, options: RequestInit = {}): Promise<
 
 export function resolveMobileAssetUrl(url: string): string {
   if (!url) return '';
-  if (url.startsWith('/uploads')) {
+  if (url.startsWith('/')) {
     return `${API_BASE.replace(/\/api$/, '')}${url}`;
   }
   return url;

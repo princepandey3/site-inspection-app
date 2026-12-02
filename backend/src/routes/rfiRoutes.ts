@@ -1,12 +1,11 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
 import { RFI, IRFI } from '../models/RFI.js';
 import { Inspection } from '../models/Inspection.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Holiday } from '../models/Holiday.js';
+import { MediaAsset } from '../models/MediaAsset.js';
 import { User } from '../models/User.js';
 import { AuthRequest, requireAuth, requireRole } from '../middleware/auth.js';
 import {
@@ -20,19 +19,10 @@ import { sendExpoPushNotification } from '../services/pushService.js';
 
 const router = Router();
 
-const uploadDir = process.env.UPLOAD_DIR || 'uploads';
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadDir),
-  filename: (_req, file, cb) => {
-    const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-    cb(null, `${unique}${path.extname(file.originalname) || '.jpg'}`);
-  },
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
 
 async function findRfiByIdOrCode(idOrCode: string): Promise<IRFI | null> {
   if (mongoose.Types.ObjectId.isValid(idOrCode)) {
@@ -387,10 +377,21 @@ router.post('/:id/photos', requireAuth, upload.single('photo'), async (req: Auth
       return;
     }
 
+    let storedUrl = (req.body?.url as string) || '';
+    if (req.file) {
+      const asset = await MediaAsset.create({
+        filename: req.file.originalname || 'site_photo.jpg',
+        contentType: req.file.mimetype || 'image/jpeg',
+        sizeBytes: req.file.size,
+        data: req.file.buffer,
+      });
+      storedUrl = `/api/media/${String(asset._id)}`;
+    }
+
     const photoRecord = {
       clientPhotoId,
       filename: req.file?.originalname || (req.body?.filename as string) || 'site_photo.jpg',
-      url: req.file ? `/uploads/${req.file.filename}` : (req.body?.url as string) || '',
+      url: storedUrl,
       caption: req.body?.caption as string | undefined,
       chainageTag: req.body?.chainageTag as string | undefined,
       sizeBytes: req.file?.size,

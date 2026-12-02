@@ -146,7 +146,7 @@ export interface BackendContractorPhoto {
 
 export function resolveAssetUrl(url: string): string {
   if (!url) return '';
-  if (url.startsWith('/uploads')) {
+  if (url.startsWith('/')) {
     return `${API_BASE.replace(/\/api$/, '')}${url}`;
   }
   return url;

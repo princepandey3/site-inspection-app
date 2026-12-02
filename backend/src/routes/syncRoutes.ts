@@ -1,10 +1,9 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
 import { RFI } from '../models/RFI.js';
 import { Inspection, InspectionDecision } from '../models/Inspection.js';
+import { MediaAsset } from '../models/MediaAsset.js';
 import { AuthRequest, requireAuth, requireRole } from '../middleware/auth.js';
 import {
   evaluateGpsProximity,
@@ -15,19 +14,10 @@ import { recordAudit } from '../services/auditService.js';
 
 const router = Router();
 
-const uploadDir = process.env.UPLOAD_DIR || 'uploads';
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadDir),
-  filename: (_req, file, cb) => {
-    const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-    cb(null, `${unique}${path.extname(file.originalname) || '.jpg'}`);
-  },
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
 
 interface SyncInspectionBody {
   clientInspectionId: string;
@@ -277,12 +267,21 @@ router.post(
         return;
       }
 
+      let storedUrl = (req.body?.url as string) || `/uploads/${clientPhotoId}.jpg`;
+      if (req.file) {
+        const asset = await MediaAsset.create({
+          filename: req.file.originalname || 'site_photo.jpg',
+          contentType: req.file.mimetype || 'image/jpeg',
+          sizeBytes: req.file.size,
+          data: req.file.buffer,
+        });
+        storedUrl = `/api/media/${String(asset._id)}`;
+      }
+
       const newPhoto = {
         clientPhotoId,
         filename: req.file?.originalname || (req.body?.filename as string) || 'site_photo.jpg',
-        url: req.file
-          ? `/uploads/${req.file.filename}`
-          : (req.body?.url as string) || `/uploads/${clientPhotoId}.jpg`,
+        url: storedUrl,
         chainageTag: req.body?.chainageTag as string | undefined,
         label: req.body?.label as string | undefined,
         sizeBytes: req.file?.size,

@@ -2,11 +2,33 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { AuditLog } from '../models/AuditLog.js';
 import { Holiday } from '../models/Holiday.js';
+import { MediaAsset } from '../models/MediaAsset.js';
 import { RFI } from '../models/RFI.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { isRFIOverdue } from '../services/domainRules.js';
 
 const router = Router();
+
+// Persistent image media retrieval (survives ephemeral cloud container restarts)
+router.get('/media/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      res.status(404).json({ error: 'Media not found.' });
+      return;
+    }
+    const asset = await MediaAsset.findById(id);
+    if (!asset) {
+      res.status(404).json({ error: 'Media not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', asset.contentType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=31536000');
+    res.send(asset.data);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
 
 // Immutable Audit Trail (Read-Only — no PUT/PATCH/DELETE endpoints exist)
 router.get('/audit', requireAuth, async (req, res) => {

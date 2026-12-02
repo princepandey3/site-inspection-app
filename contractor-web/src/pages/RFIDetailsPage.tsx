@@ -395,7 +395,9 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                         {rfi.assignedEngineer} (Resident Engineer)
                       </span>
                       <span className="text-[12px] text-on-surface-variant tabular-nums">
-                        Inspected on 02 Dec 2026, 15:10
+                        {latestInspection?.serverReceivedAt
+                          ? `Inspected on ${new Date(latestInspection.serverReceivedAt).toLocaleString()}`
+                          : 'Inspected on 02 Dec 2026, 15:10'}
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-container text-[12px] font-medium text-on-success-container">

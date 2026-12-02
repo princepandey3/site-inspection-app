@@ -322,10 +322,6 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
               <MaterialIcons name="my-location" size={20} color={colors.primary} />
               <Text style={styles.cardTitle}>GPS Verification</Text>
             </View>
-            <View style={styles.gpsCapturedPill}>
-              <View style={styles.cachedDot} />
-              <Text style={styles.gpsCapturedText}>LOCATION CAPTURED</Text>
-            </View>
           </View>
 
           <View style={styles.corridorMapBox}>
@@ -390,7 +386,7 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
             onPress={handleRecalibrateGPS}
             disabled={gpsUpdating}
           >
-            <MaterialIcons name="satellite-alt" size={18} color={colors.primary} />
+            <MaterialIcons name="satellite-alt" size={18} color={colors.white} />
             <Text style={styles.recalibrateText}>
               {gpsUpdating ? 'Acquiring GPS Lock...' : 'Recalibrate & Update GPS'}
             </Text>
@@ -766,14 +762,14 @@ const styles = StyleSheet.create({
   coordValue: { fontSize: 12, fontWeight: '700', color: colors.primary, marginTop: 4 },
   recalibrateBtn: {
     height: 46,
-    backgroundColor: '#dce9ff',
+    backgroundColor: '#009668',
     borderRadius: radius.sm,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
   },
-  recalibrateText: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  recalibrateText: { fontSize: 13, fontWeight: '700', color: colors.white },
   speechBtn: {
     flexDirection: 'row',
     alignItems: 'center',

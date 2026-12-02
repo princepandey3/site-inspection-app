@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "SiteInspect",
+    "slug": "site-inspect-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rowdic.siteinspection",
+      "infoPlist": {
+        "NSCameraUsageDescription": "SiteInspect needs camera access to capture geo-tagged site inspection photos.",
+        "NSPhotoLibraryUsageDescription": "SiteInspect needs photo library access to attach existing site inspection photos.",
+        "NSLocationWhenInUseUsageDescription": "SiteInspect records GPS coordinates at the inspection site to verify chainage proximity.",
+        "UIBackgroundModes": ["fetch"]
+      }
+    },
+    "android": {
+      "package": "com.rowdic.siteinspection",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "RECEIVE_BOOT_COMPLETED",
+        "POST_NOTIFICATIONS"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "SiteInspect needs camera access to take geotagged inspection photos.",
+          "photosPermission": "SiteInspect needs photo access to attach site evidence."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SiteInspect verifies inspection GPS coordinates within 200 m of the RFI marker."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

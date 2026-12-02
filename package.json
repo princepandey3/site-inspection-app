@@ -1,0 +1,9 @@
+{
+  "name": "site-inspection-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "npx concurrently -k -n backend,web -c blue,green \"npm --prefix backend run dev\" \"npm --prefix contractor-web run dev -- --host\"",
+    "test": "npm --prefix backend test"
+  }
+}

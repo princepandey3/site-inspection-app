@@ -1,0 +1,23 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build & Expo caches
+dist/
+build/
+.expo/
+.expo-shared/
+*.tsbuildinfo
+
+# Uploaded runtime test media
+backend/uploads/
+
+# OS & logs
+*.log
+.DS_Store
+Thumbs.db

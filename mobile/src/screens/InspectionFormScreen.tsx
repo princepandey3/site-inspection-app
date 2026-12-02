@@ -43,6 +43,15 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
     accuracyMeters: 2.4,
   });
   const [gpsUpdating, setGpsUpdating] = useState(false);
+  const [deviceNow, setDeviceNow] = useState<Date>(() => new Date());
+  const [gpsTimestamp, setGpsTimestamp] = useState<number | null>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setDeviceNow(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +173,7 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
         accuracyMeters: Number((loc.coords.accuracy ?? 3.0).toFixed(1)),
       };
       setGps(updatedGps);
+      setGpsTimestamp(loc.timestamp || Date.now());
       await persistDraft(notes, photos, updatedGps);
       Alert.alert('GPS Updated', `Locked at ${updatedGps.lat}, ${updatedGps.lng} (±${updatedGps.accuracyMeters} m).`);
     } catch {
@@ -430,10 +440,6 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
               <MaterialIcons name="schedule" size={20} color="#000000" />
               <Text style={styles.cardTitle}>Audit &amp; Time Record</Text>
             </View>
-            <View style={styles.cardHeaderLeft}>
-              <MaterialIcons name="verified-user" size={16} color="#002113" />
-              <Text style={styles.hardwareText}>Hardware Validated</Text>
-            </View>
           </View>
 
           <View style={styles.auditRow}>
@@ -441,7 +447,17 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
               <MaterialIcons name="smartphone" size={18} color={colors.textSecondary} />
               <Text style={styles.auditLabel}>Device Clock</Text>
             </View>
-            <Text style={styles.auditValue}>24 Oct 2026, 10:25 AM</Text>
+            <Text style={styles.auditValue}>
+              {`${deviceNow.toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })}, ${deviceNow.toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              })}`}
+            </Text>
           </View>
 
           <View style={styles.auditRow}>
@@ -449,7 +465,21 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
               <MaterialIcons name="public" size={18} color={colors.textSecondary} />
               <Text style={styles.auditLabel}>GPS Satellite Clock</Text>
             </View>
-            <Text style={styles.auditValue}>10:25:04 AM UTC+5:30</Text>
+            <Text style={styles.auditValue}>
+              {gpsTimestamp
+                ? new Date(gpsTimestamp).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    timeZoneName: 'short',
+                  })
+                : deviceNow.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    timeZoneName: 'short',
+                  })}
+            </Text>
           </View>
         </View>
 

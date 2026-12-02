@@ -3,6 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import * as Network from 'expo-network';
 import {
   appendSyncHistory,
+  cleanupSyncedPhotos,
   loadSyncQueue,
   saveSyncQueue,
   type OfflineSyncInspectionPayload,
@@ -38,6 +39,7 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
     for (const item of queue) {
       try {
         const res = await syncSingleInspection(item);
+        cleanupSyncedPhotos(item.photos);
         syncedCount += 1;
         if (res.conflictResolution) {
           conflictMessage = res.conflictResolution;

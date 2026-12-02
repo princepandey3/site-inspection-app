@@ -6,6 +6,7 @@ import { MOCK_RFIS, type RFIItem } from '../data/mockData';
 import {
   STORAGE_KEYS,
   appendSyncHistory,
+  cleanupSyncedPhotos,
   enqueueOfflineInspection,
   getStorageHealth,
   loadCachedRFIs,
@@ -80,6 +81,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       for (const item of currentQueue) {
         try {
           const res = await syncSingleInspection(item);
+          cleanupSyncedPhotos(item.photos);
           syncedCount += 1;
           if (res.conflictResolution) {
             conflictMessage = res.conflictResolution;

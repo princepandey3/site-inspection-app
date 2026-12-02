@@ -66,6 +66,10 @@ flowchart LR
 
 ## 3. How to Run the Project
 
+### Live Hosted Links
+- **Contractor Web Portal (Vercel)**: https://site-inspection-app-drab.vercel.app
+- **Backend API (Render)**: https://site-inspection-app-3gsm.onrender.com (`https://site-inspection-app-3gsm.onrender.com/api/health`)
+
 ### One-Command Start (Recommended for Evaluators)
 - **Option A — Docker Compose** (starts MongoDB, Backend API with auto-seeded sample data, and Contractor Web Portal):
   ```powershell

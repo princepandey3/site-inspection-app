@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  FlatList,
   TouchableOpacity,
   TextInput,
   Alert,
@@ -100,93 +101,103 @@ export default function MyRFIsScreen({ navigation }: Props) {
     }
   };
 
+  const renderHeader = () => (
+    <View>
+      {/* Screen Header */}
+      <View style={styles.headerRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>My Assigned RFIs</Text>
+          <Text style={styles.subtitle}>Manage your assigned inspections</Text>
+        </View>
+        <View style={styles.totalPill}>
+          <Text style={styles.totalLabel}>Total</Text>
+          <View style={styles.totalCountBadge}>
+            <Text style={styles.totalCountText}>{rfis.length}</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Search & Filter Bar */}
+      <View style={styles.searchRow}>
+        <View style={styles.searchBox}>
+          <MaterialIcons name="search" size={22} color="#76777d" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by RFI ID or package"
+            placeholderTextColor="#76777d"
+            value={search}
+            onChangeText={setSearch}
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <MaterialIcons name="cancel" size={18} color="#76777d" />
+            </TouchableOpacity>
+          )}
+        </View>
+        <TouchableOpacity style={styles.tuneBtn} onPress={refreshRFIs}>
+          <MaterialIcons name="refresh" size={22} color="#ffffff" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Offline Notice Banner */}
+      <View style={styles.offlineBanner}>
+        <View style={styles.offlineIconCircle}>
+          <MaterialIcons
+            name={isOnline ? 'cloud-done' : 'cloud-off'}
+            size={20}
+            color={isOnline ? '#009668' : '#684000'}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.offlineTitle}>
+            {isOnline ? 'Connected • Synced Cache' : 'You are offline'}
+          </Text>
+          <Text style={styles.offlineSub}>
+            Showing {rfis.length} locally saved RFIs ready for sign-off
+          </Text>
+        </View>
+        <MaterialIcons name="verified" size={18} color="#76777d" />
+      </View>
+
+      {/* Horizontal Filter Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+      >
+        {FILTERS.map((filter) => {
+          const active = selectedFilter === filter;
+          const label = filter === 'All' ? `ALL (${rfis.length})` : filter.toUpperCase();
+          return (
+            <TouchableOpacity
+              key={filter}
+              style={[styles.filterChip, active && styles.filterChipActive]}
+              onPress={() => setSelectedFilter(filter)}
+            >
+              <Text style={[styles.filterText, active && styles.filterTextActive]}>{label}</Text>
+              {filter === 'Overdue' && <View style={styles.overdueDot} />}
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScrollView
+      <FlatList
+        data={filtered}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
-      >
-        {/* Screen Header */}
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>My Assigned RFIs</Text>
-            <Text style={styles.subtitle}>Manage your assigned inspections</Text>
-          </View>
-          <View style={styles.totalPill}>
-            <Text style={styles.totalLabel}>Total</Text>
-            <View style={styles.totalCountBadge}>
-              <Text style={styles.totalCountText}>{rfis.length}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Search & Filter Bar */}
-        <View style={styles.searchRow}>
-          <View style={styles.searchBox}>
-            <MaterialIcons name="search" size={22} color="#76777d" />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search by RFI ID or package"
-              placeholderTextColor="#76777d"
-              value={search}
-              onChangeText={setSearch}
-            />
-            {search.length > 0 && (
-              <TouchableOpacity onPress={() => setSearch('')}>
-                <MaterialIcons name="cancel" size={18} color="#76777d" />
-              </TouchableOpacity>
-            )}
-          </View>
-          <TouchableOpacity style={styles.tuneBtn} onPress={refreshRFIs}>
-            <MaterialIcons name="refresh" size={22} color="#ffffff" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Offline Notice Banner */}
-        <View style={styles.offlineBanner}>
-          <View style={styles.offlineIconCircle}>
-            <MaterialIcons
-              name={isOnline ? 'cloud-done' : 'cloud-off'}
-              size={20}
-              color={isOnline ? '#009668' : '#684000'}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.offlineTitle}>
-              {isOnline ? 'Connected • Synced Cache' : 'You are offline'}
-            </Text>
-            <Text style={styles.offlineSub}>
-              Showing {rfis.length} locally saved RFIs ready for sign-off
-            </Text>
-          </View>
-          <MaterialIcons name="verified" size={18} color="#76777d" />
-        </View>
-
-        {/* Horizontal Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          {FILTERS.map((filter) => {
-            const active = selectedFilter === filter;
-            const label = filter === 'All' ? `ALL (${rfis.length})` : filter.toUpperCase();
-            return (
-              <TouchableOpacity
-                key={filter}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-                onPress={() => setSelectedFilter(filter)}
-              >
-                <Text style={[styles.filterText, active && styles.filterTextActive]}>{label}</Text>
-                {filter === 'Overdue' && <View style={styles.overdueDot} />}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* RFI Card List */}
-        {filtered.length === 0 ? (
+        ListHeaderComponent={renderHeader()}
+        ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+        ListEmptyComponent={
           <View style={styles.emptyCard}>
             <View style={styles.emptyIconCircle}>
               <MaterialIcons name="folder-off" size={32} color="#76777d" />
@@ -205,83 +216,80 @@ export default function MyRFIsScreen({ navigation }: Props) {
               <Text style={styles.resetBtnText}>RESET FILTERS</Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <View style={styles.cardList}>
-            {filtered.map((rfi) => {
-              const st = getCardStyle(rfi.status);
-              return (
-                <View key={rfi.id} style={styles.card}>
-                  {/* Top Alert Line */}
-                  <View style={[styles.topAlertBar, { backgroundColor: st.barColor }]} />
+        }
+        renderItem={({ item: rfi }) => {
+          const st = getCardStyle(rfi.status);
+          return (
+            <View style={styles.card}>
+              {/* Top Alert Line */}
+              <View style={[styles.topAlertBar, { backgroundColor: st.barColor }]} />
 
-                  {/* Card Header */}
-                  <View style={styles.cardHeader}>
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.cardIdRow}>
-                        <Text style={styles.rfiId}>{rfi.id}</Text>
-                        <View style={[styles.statusBadge, { backgroundColor: st.badgeBg }]}>
-                          <MaterialIcons name={st.icon} size={13} color={st.badgeText} />
-                          <Text style={[styles.statusText, { color: st.badgeText }]}>
-                            {rfi.status}
-                          </Text>
-                        </View>
-                      </View>
-                      {rfi.dueLabel && (
-                        <Text style={[styles.dueLabel, { color: st.subColor }]}>
-                          {rfi.dueLabel}
-                        </Text>
-                      )}
-                    </View>
-
-                    <View style={styles.offlineReadyPill}>
-                      <MaterialIcons name="cloud-done" size={15} color="#009668" />
-                      <Text style={styles.offlineReadyText}>Offline Ready</Text>
-                    </View>
-                  </View>
-
-                  {/* Package & Location Box */}
-                  <View style={styles.locationBox}>
-                    <View style={styles.packageRow}>
-                      <MaterialIcons name="alt-route" size={18} color="#000000" />
-                      <Text style={styles.packageText} numberOfLines={1}>
-                        {rfi.section}
+              {/* Card Header */}
+              <View style={styles.cardHeader}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.cardIdRow}>
+                    <Text style={styles.rfiId}>{rfi.id}</Text>
+                    <View style={[styles.statusBadge, { backgroundColor: st.badgeBg }]}>
+                      <MaterialIcons name={st.icon} size={13} color={st.badgeText} />
+                      <Text style={[styles.statusText, { color: st.badgeText }]}>
+                        {rfi.status}
                       </Text>
                     </View>
-                    <View style={styles.locationGrid}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.locLabel}>CHAINAGE</Text>
-                        <Text style={styles.locValue}>{rfi.chainage}</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.locLabel}>LAYER</Text>
-                        <Text style={styles.locValue} numberOfLines={1}>
-                          {rfi.layer}
-                        </Text>
-                      </View>
-                    </View>
                   </View>
+                  {rfi.dueLabel && (
+                    <Text style={[styles.dueLabel, { color: st.subColor }]}>
+                      {rfi.dueLabel}
+                    </Text>
+                  )}
+                </View>
 
-                  {/* Timestamp & CTA */}
-                  <View style={styles.cardFooter}>
-                    <View style={styles.timeRow}>
-                      <MaterialIcons name="schedule" size={16} color="#45464d" />
-                      <Text style={styles.timeText}>{rfi.timeLabel}</Text>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.viewDetailsBtn}
-                      onPress={() => navigation.navigate('RFIDetails', { rfiId: rfi.id })}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.viewDetailsText}>VIEW DETAILS</Text>
-                      <MaterialIcons name="arrow-forward" size={16} color="#ffffff" />
-                    </TouchableOpacity>
+                <View style={styles.offlineReadyPill}>
+                  <MaterialIcons name="cloud-done" size={15} color="#009668" />
+                  <Text style={styles.offlineReadyText}>Offline Ready</Text>
+                </View>
+              </View>
+
+              {/* Package & Location Box */}
+              <View style={styles.locationBox}>
+                <View style={styles.packageRow}>
+                  <MaterialIcons name="alt-route" size={18} color="#000000" />
+                  <Text style={styles.packageText} numberOfLines={1}>
+                    {rfi.section}
+                  </Text>
+                </View>
+                <View style={styles.locationGrid}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.locLabel}>CHAINAGE</Text>
+                    <Text style={styles.locValue}>{rfi.chainage}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.locLabel}>LAYER</Text>
+                    <Text style={styles.locValue} numberOfLines={1}>
+                      {rfi.layer}
+                    </Text>
                   </View>
                 </View>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
+              </View>
+
+              {/* Timestamp & CTA */}
+              <View style={styles.cardFooter}>
+                <View style={styles.timeRow}>
+                  <MaterialIcons name="schedule" size={16} color="#45464d" />
+                  <Text style={styles.timeText}>{rfi.timeLabel}</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.viewDetailsBtn}
+                  onPress={() => navigation.navigate('RFIDetails', { rfiId: rfi.id })}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.viewDetailsText}>VIEW DETAILS</Text>
+                  <MaterialIcons name="arrow-forward" size={16} color="#ffffff" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        }}
+      />
     </SafeAreaView>
   );
 }

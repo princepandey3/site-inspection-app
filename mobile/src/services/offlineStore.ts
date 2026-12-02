@@ -159,3 +159,21 @@ export async function appendSyncHistory(entry: SyncHistoryEntry): Promise<SyncHi
   await AsyncStorage.setItem(STORAGE_KEYS.SYNC_HISTORY, JSON.stringify(next));
   return next;
 }
+
+/**
+ * Deletes compressed local photo files from phone disk once the inspection
+ * has synced cleanly, preventing storage bloat on 2 GB RAM devices.
+ */
+export function cleanupSyncedPhotos(photos: OfflinePhotoRecord[]): void {
+  for (const photo of photos) {
+    if (!photo.localUri.startsWith('file://')) continue;
+    try {
+      const f = new File(photo.localUri);
+      if (f.exists) {
+        f.delete();
+      }
+    } catch {
+      // Non-fatal cleanup failure
+    }
+  }
+}

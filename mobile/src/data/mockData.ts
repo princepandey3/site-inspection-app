@@ -6,11 +6,21 @@ export type RFIStatus =
   | 'Approved'
   | 'Rejected';
 
+export interface ContractorPhotoItem {
+  clientPhotoId: string;
+  filename: string;
+  url: string;
+  caption?: string;
+  chainageTag?: string;
+}
+
 export interface RFIItem {
   id: string;
   title: string;
   section: string;
+  projectName?: string;
   chainage: string;
+  lengthMetres?: number;
   status: RFIStatus;
   timeLabel: string;
   dueLabel?: string;
@@ -21,6 +31,7 @@ export interface RFIItem {
   version?: number;
   targetLat?: number;
   targetLng?: number;
+  contractorPhotos?: ContractorPhotoItem[];
 }
 
 export interface SyncItem {

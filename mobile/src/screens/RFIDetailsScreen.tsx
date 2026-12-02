@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -15,44 +15,37 @@ import { RootStackParamList } from '../navigation/types';
 import { spacing } from '../theme/theme';
 import { USER_PROFILE } from '../data/mockData';
 import { useInspectionStore } from '../context/InspectionContext';
+import { fetchMobileRFIDetail } from '../services/api';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RFIDetails'>;
 
-const CONTRACTOR_PHOTOS = [
-  {
-    id: 'p1',
-    chainage: 'CH 2+100',
-    title: 'Peg Marker Alignment',
-    sub: 'Levelling tolerance check',
-    url: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCHTPbN7hndqFkMzkylwKlJq7hJM9yKVeFKBHKhAV7J627EHEQs2GlLoN3AplTR9lTQWvPJeJMf3wRMACaCtMnI07_dyp_FZnI3ZQvOff8PvkJeZp8VRQejFOvDo2vI3VB1Jhbk1VFCswRhBfBwyUUDTb9V32XsrqLXfEStLZ2J9wVuxcTp0g4VPcZoTLxx0zzmPcsfAtI9Mb0yinoCdUl82Q98QAt3B65F0qk0RyA',
-  },
-  {
-    id: 'p2',
-    chainage: 'CH 2+250',
-    title: 'Compacted Surface',
-    sub: 'Density pass complete',
-    url: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA3xzdcsbfk_wVGUiS9Mdm3_qRfjH9l3CcWrAHU-vfiTNhzM1-JiWG2O4HU6Ih1o0ORFZmod8qUT0lDV6zjNJFRcM187sANwdY-cftePqRakAPiAImY7Xxn6vi-bzzDz9ZJmE-7ZyhDNFpWyQosaQMhoKS_y7k7hB3AQrGhAptk8Pi37HN2KeGxowwWKsbtfq_az5VuT-mJIitV0z1CSYWeMm3Z9qWRl8QOMIpUx-c',
-  },
-  {
-    id: 'p3',
-    chainage: 'CH 2+380',
-    title: 'Moisture Test Point',
-    sub: 'OMC testing pit logged',
-    url: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDRuT3Qh-DRHqi8EiPB51sIoTr9tLvGkB4KPLfIdq8Q-RgEd7gdP5tRiia1UTdaLEV38OBD2_KZ1Ywrp10rC_IiYDIWhbNv95NRksk3JFJHHbXhc5VL3_GLazNQ7MOp2W73ecFCw_aq68YtNSAmoRwb1E5YpFyMbHweP8-Fp_8kFO_l9dZ98Qu0xW-LHqu-Cz9ka6swI4no75j-aA-V1n3kbI3-qory_YLLjqrLB1c',
-  },
-  {
-    id: 'p4',
-    chainage: 'CH 2+490',
-    title: 'Proof-Rolling Pass',
-    sub: 'Deflection verification',
-    url: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDbR8-cfVgNCSRFilzUupBFwW1JwfpilDpX-t6d04teYlA60UJPwdNtJfo1Dat5_pM8ChnfcrX5MihgPd6lv_O5y0pjzLr2PqxavCCvRS6HZ8tKA37UwG6gJQdm6fgYZwOwnlO1o8ePwBH8-MYHQ1kIghvQ1Od3vSYvMfjgGcll5-IA4xzviwNPRD_xHLp_L_V6Z4B-3yWJnBmtPfSCVP5HwXKes0W7G5xDQ3vg3OU',
-  },
-];
-
 export default function RFIDetailsScreen({ route, navigation }: Props) {
   const { rfiId } = route.params;
-  const { rfis } = useInspectionStore();
-  const rfi = rfis.find((item) => item.id === rfiId) || rfis[0];
+  const { rfis, isOnline } = useInspectionStore();
+  const cachedRfi = rfis.find((item) => item.id === rfiId) || rfis[0];
+  const [liveRfi, setLiveRfi] = useState(cachedRfi);
+
+  useEffect(() => {
+    setLiveRfi(cachedRfi);
+  }, [cachedRfi]);
+
+  useEffect(() => {
+    if (!isOnline || !rfiId) return;
+    let active = true;
+    fetchMobileRFIDetail(rfiId)
+      .then((fresh) => {
+        if (active && fresh) setLiveRfi(fresh);
+      })
+      .catch(() => {
+        // Offline / fallback to cached RFI
+      });
+    return () => {
+      active = false;
+    };
+  }, [rfiId, isOnline]);
+
+  const rfi = liveRfi;
+  const contractorPhotos = rfi.contractorPhotos ?? [];
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
@@ -92,12 +85,13 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
                 <Text style={styles.submittedText}>{rfi.status}</Text>
               </View>
               <View style={styles.versionPill}>
-                <Text style={styles.versionText}>v3</Text>
+                <Text style={styles.versionText}>v{rfi.version ?? 1}</Text>
               </View>
             </View>
           </View>
           <Text style={styles.corridorSub}>
-            Corridor Alignment Package A • Section 04-West
+            {rfi.section}
+            {rfi.projectName ? ` • ${rfi.projectName}` : ''}
           </Text>
         </View>
 
@@ -110,8 +104,10 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
                 <MaterialIcons name="alt-route" size={16} color="#45464d" />
                 <Text style={styles.metricLabel}>CHAINAGE SPAN</Text>
               </View>
-              <Text style={styles.metricValue}>CH 2+000 - 2+500</Text>
-              <Text style={styles.metricSubAmber}>500 Linear Meters</Text>
+              <Text style={styles.metricValue}>{rfi.chainage}</Text>
+              <Text style={styles.metricSubAmber}>
+                {rfi.lengthMetres ?? 500} Linear Meters
+              </Text>
             </View>
 
             <View style={styles.metricBox}>
@@ -119,8 +115,10 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
                 <MaterialIcons name="layers" size={16} color="#45464d" />
                 <Text style={styles.metricLabel}>STRUCTURAL LAYER</Text>
               </View>
-              <Text style={styles.metricValue}>Subgrade</Text>
-              <Text style={styles.metricSubMuted}>Pre-base Formation</Text>
+              <Text style={styles.metricValue} numberOfLines={2}>
+                {rfi.layer}
+              </Text>
+              <Text style={styles.metricSubMuted}>Inspection Scope</Text>
             </View>
           </View>
 
@@ -131,8 +129,7 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
               <Text style={styles.metricLabel}>SCOPE STATEMENT</Text>
             </View>
             <Text style={styles.scopeText}>
-              Subgrade preparation completed and ready for inspection. Field moisture adjustments
-              and roller compaction passes verified by sub-contractor QC teams.
+              {rfi.description || 'No description provided.'}
             </Text>
           </View>
 
@@ -140,13 +137,13 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
           <View style={styles.metaGrid}>
             <View style={styles.metaCol}>
               <Text style={styles.metricLabel}>CONTRACTOR</Text>
-              <Text style={styles.metaVal}>ABC Contractors Ltd.</Text>
-              <Text style={styles.metaSub}>License #HWY-8841</Text>
+              <Text style={styles.metaVal}>{rfi.contractor}</Text>
+              <Text style={styles.metaSub}>Registered Submitter</Text>
             </View>
             <View style={styles.metaCol}>
               <Text style={styles.metricLabel}>LOGGED TIMESTAMP</Text>
-              <Text style={styles.metaVal}>24 Oct 2026</Text>
-              <Text style={styles.metaSub}>09:30 AM (UTC+5:30)</Text>
+              <Text style={styles.metaVal}>{rfi.timeLabel}</Text>
+              <Text style={styles.metaSub}>{rfi.dueLabel || 'Active Submission'}</Text>
             </View>
           </View>
         </View>
@@ -156,46 +153,72 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
           <View style={styles.photosHeader}>
             <View style={styles.photosTitleRow}>
               <MaterialIcons name="photo-library" size={20} color="#0b1c30" />
-              <Text style={styles.cardHeading}>Contractor Photos (4)</Text>
+              <Text style={styles.cardHeading}>
+                Contractor Photos ({contractorPhotos.length})
+              </Text>
             </View>
-            <TouchableOpacity
-              style={styles.viewAllBtn}
-              onPress={() => Alert.alert('Contractor Photos', 'Viewing all 4 geo-tagged photos.')}
-            >
-              <Text style={styles.viewAllText}>View All</Text>
-              <MaterialIcons name="chevron-right" size={16} color="#855300" />
-            </TouchableOpacity>
+            {contractorPhotos.length > 0 && (
+              <TouchableOpacity
+                style={styles.viewAllBtn}
+                onPress={() =>
+                  Alert.alert(
+                    'Contractor Photos',
+                    `Showing ${contractorPhotos.length} uploaded contractor photo(s).`
+                  )
+                }
+              >
+                <Text style={styles.viewAllText}>View All</Text>
+                <MaterialIcons name="chevron-right" size={16} color="#855300" />
+              </TouchableOpacity>
+            )}
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.photosRail}
-          >
-            {CONTRACTOR_PHOTOS.map((photo) => (
-              <TouchableOpacity
-                key={photo.id}
-                style={styles.photoCard}
-                activeOpacity={0.85}
-                onPress={() => Alert.alert(photo.chainage, `${photo.title}\n${photo.sub}`)}
-              >
-                <View style={styles.photoThumb}>
-                  <Image source={{ uri: photo.url }} style={styles.photoImg} resizeMode="cover" />
-                  <View style={styles.chainagePill}>
-                    <Text style={styles.chainagePillText}>{photo.chainage}</Text>
+          {contractorPhotos.length === 0 ? (
+            <Text style={styles.scopeText}>
+              No contractor photos were attached to this RFI.
+            </Text>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.photosRail}
+            >
+              {contractorPhotos.map((photo) => (
+                <TouchableOpacity
+                  key={photo.clientPhotoId}
+                  style={styles.photoCard}
+                  activeOpacity={0.85}
+                  onPress={() =>
+                    Alert.alert(
+                      photo.chainageTag || rfi.chainage,
+                      photo.caption || photo.filename
+                    )
+                  }
+                >
+                  <View style={styles.photoThumb}>
+                    <Image
+                      source={{ uri: photo.url }}
+                      style={styles.photoImg}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.chainagePill}>
+                      <Text style={styles.chainagePillText}>
+                        {photo.chainageTag || rfi.chainage}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-                <View style={styles.photoInfo}>
-                  <Text style={styles.photoTitle} numberOfLines={1}>
-                    {photo.title}
-                  </Text>
-                  <Text style={styles.photoSub} numberOfLines={1}>
-                    {photo.sub}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+                  <View style={styles.photoInfo}>
+                    <Text style={styles.photoTitle} numberOfLines={1}>
+                      {photo.caption || photo.filename}
+                    </Text>
+                    <Text style={styles.photoSub} numberOfLines={1}>
+                      {photo.filename}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
         </View>
 
         {/* Verification Details Card */}
@@ -208,7 +231,7 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
                 <Text style={styles.avatarText}>{USER_PROFILE.initials}</Text>
               </View>
               <View>
-                <Text style={styles.inspectorName}>{USER_PROFILE.name}</Text>
+                <Text style={styles.inspectorName}>{rfi.inspector || USER_PROFILE.name}</Text>
                 <Text style={styles.inspectorRole}>Senior Field QA / Lead Inspector</Text>
               </View>
             </View>
@@ -220,7 +243,9 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
               <MaterialIcons name="timer" size={18} color="#45464d" />
               <Text style={styles.verifLabel}>Inspection Window</Text>
             </View>
-            <Text style={styles.verifValueAmber}>Today, before 05:00 PM</Text>
+            <Text style={styles.verifValueAmber}>
+              {rfi.dueLabel || 'Within 2 working days'}
+            </Text>
           </View>
 
           <View style={styles.verifRow}>
@@ -228,7 +253,7 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
               <MaterialIcons name="history" size={18} color="#45464d" />
               <Text style={styles.verifLabel}>Revision Log</Text>
             </View>
-            <Text style={styles.verifValue}>Version 3 (Post level check)</Text>
+            <Text style={styles.verifValue}>Version {rfi.version ?? 1}</Text>
           </View>
         </View>
 
@@ -238,7 +263,7 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={styles.lockTitle}>Lock Notice</Text>
             <Text style={styles.lockText}>
-              Once the inspection sequence begins, this RFI will be formally locked. ABC Contractors
+              Once the inspection sequence begins, this RFI will be formally locked. {rfi.contractor}{' '}
               cannot modify or retract site survey details without an approved re-submission.
             </Text>
           </View>

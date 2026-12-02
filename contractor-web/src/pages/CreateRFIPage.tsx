@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PortalLayout from '../components/PortalLayout';
-import { CONTRACTOR_PROFILE, type ContractorRFI, SITE_PHOTOS } from '../data/mockData';
+import { CONTRACTOR_PROFILE, type ContractorRFI } from '../data/mockData';
 import { createRFIOnBackend, getAuthToken, uploadRFIPhotoOnBackend } from '../services/api';
 
 interface CreateRFIPageProps {
@@ -49,22 +49,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
   );
   const [remarks, setRemarks] = useState('');
 
-  const [photos, setPhotos] = useState<PhotoItem[]>([
-    {
-      id: 'p1',
-      name: 'wmm_ch2_000.jpg',
-      size: '2.4 MB',
-      url: SITE_PHOTOS.wmm,
-      alt: 'Compacted Wet Mix Macadam base layer at CH 2+000',
-    },
-    {
-      id: 'p2',
-      name: 'surface_ch2_500.jpg',
-      size: '3.1 MB',
-      url: SITE_PHOTOS.asphalt,
-      alt: 'Finished highway carriageway section at CH 2+500',
-    },
-  ]);
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
 
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; name: string } | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);

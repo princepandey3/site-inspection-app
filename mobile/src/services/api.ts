@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { RFIItem } from '../data/mockData';
+import type { ContractorPhotoItem, RFIItem } from '../data/mockData';
 import {
   STORAGE_KEYS,
   type OfflineSyncInspectionPayload,
@@ -50,6 +50,14 @@ async function mobileFetch<T>(path: string, options: RequestInit = {}): Promise<
   return data as T;
 }
 
+export function resolveMobileAssetUrl(url: string): string {
+  if (!url) return '';
+  if (url.startsWith('/uploads')) {
+    return `${API_BASE.replace(/\/api$/, '')}${url}`;
+  }
+  return url;
+}
+
 function mapBackendRfiToMobile(raw: Record<string, unknown>): RFIItem {
   const start = String(raw.chainageFrom || '2+000');
   const end = String(raw.chainageTo || '2+500');
@@ -61,11 +69,24 @@ function mapBackendRfiToMobile(raw: Record<string, unknown>): RFIItem {
       })
     : 'Today';
 
+  const rawPhotos = Array.isArray(raw.contractorPhotos)
+    ? (raw.contractorPhotos as Array<Record<string, unknown>>)
+    : [];
+  const contractorPhotos: ContractorPhotoItem[] = rawPhotos.map((p, idx) => ({
+    clientPhotoId: String(p.clientPhotoId || `cphoto-${idx}`),
+    filename: String(p.filename || `photo_${idx + 1}.jpg`),
+    url: resolveMobileAssetUrl(String(p.url || '')),
+    caption: p.caption ? String(p.caption) : undefined,
+    chainageTag: p.chainageTag ? String(p.chainageTag) : undefined,
+  }));
+
   return {
     id: String(raw.rfiCode || raw.id),
     title: String(raw.layer || 'Site Inspection'),
     section: String(raw.packageName || 'NH-44 Corridor'),
+    projectName: raw.projectName ? String(raw.projectName) : undefined,
     chainage: `CH ${start} - ${end}`,
+    lengthMetres: raw.lengthMetres !== undefined ? Number(raw.lengthMetres) : undefined,
     status: (raw.effectiveStatus || raw.status || 'Submitted') as RFIItem['status'],
     timeLabel: submitted,
     dueLabel: raw.isOverdue ? 'Overdue • >48h since submission' : undefined,
@@ -76,6 +97,7 @@ function mapBackendRfiToMobile(raw: Record<string, unknown>): RFIItem {
     version: Number(raw.version || 1),
     targetLat: Number(raw.targetLat || 28.6139),
     targetLng: Number(raw.targetLng || 77.209),
+    contractorPhotos,
   };
 }
 
@@ -92,6 +114,13 @@ export async function loginEngineer(email: string, password: string) {
 export async function fetchAssignedRFIsFromBackend(): Promise<RFIItem[]> {
   const data = await mobileFetch<{ rfis: Record<string, unknown>[] }>('/rfis');
   return data.rfis.map(mapBackendRfiToMobile);
+}
+
+export async function fetchMobileRFIDetail(rfiCode: string): Promise<RFIItem | null> {
+  const data = await mobileFetch<{ rfi: Record<string, unknown> }>(
+    `/rfis/${encodeURIComponent(rfiCode)}`
+  );
+  return data.rfi ? mapBackendRfiToMobile(data.rfi) : null;
 }
 
 export async function fetchEngineerDashboardFromBackend() {

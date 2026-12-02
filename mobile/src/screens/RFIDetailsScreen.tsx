@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Alert,
   Image,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -24,6 +25,11 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
   const { rfis, isOnline } = useInspectionStore();
   const cachedRfi = rfis.find((item) => item.id === rfiId) || rfis[0];
   const [liveRfi, setLiveRfi] = useState(cachedRfi);
+  const [previewPhoto, setPreviewPhoto] = useState<{
+    url: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   useEffect(() => {
     setLiveRfi(cachedRfi);
@@ -189,10 +195,11 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
                   style={styles.photoCard}
                   activeOpacity={0.85}
                   onPress={() =>
-                    Alert.alert(
-                      photo.chainageTag || rfi.chainage,
-                      photo.caption || photo.filename
-                    )
+                    setPreviewPhoto({
+                      url: photo.url,
+                      title: photo.caption || photo.filename,
+                      subtitle: photo.chainageTag || rfi.chainage,
+                    })
                   }
                 >
                   <View style={styles.photoThumb}>
@@ -288,12 +295,71 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
           <MaterialIcons name="arrow-forward" size={20} color="#ffffff" />
         </TouchableOpacity>
       </View>
+
+      {/* Full-Screen Photo Preview Modal */}
+      <Modal
+        visible={Boolean(previewPhoto)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewPhoto(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalTitle} numberOfLines={1}>
+                {previewPhoto?.title}
+              </Text>
+              {previewPhoto?.subtitle && (
+                <Text style={styles.modalSub}>{previewPhoto.subtitle}</Text>
+              )}
+            </View>
+            <TouchableOpacity
+              onPress={() => setPreviewPhoto(null)}
+              style={styles.modalCloseBtn}
+              accessibilityLabel="Close photo preview"
+            >
+              <MaterialIcons name="close" size={24} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+          {previewPhoto && (
+            <Image
+              source={{ uri: previewPhoto.url }}
+              style={styles.modalImage}
+              resizeMode="contain"
+            />
+          )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8f9ff' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(11, 28, 48, 0.94)',
+    paddingHorizontal: 16,
+    paddingVertical: 36,
+    justifyContent: 'space-between',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: '#ffffff' },
+  modalSub: { fontSize: 12, color: '#fea619', marginTop: 2 },
+  modalCloseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalImage: { flex: 1, width: '100%', marginVertical: 16 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

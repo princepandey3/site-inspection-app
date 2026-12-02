@@ -21,36 +21,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'InspectionDecision'>;
 
 type DecisionType = 'approve' | 'reject';
 
-const FALLBACK_EVIDENCE: OfflinePhotoRecord[] = [
-  {
-    clientPhotoId: 'fallback-1',
-    chainageTag: 'CH 2+120',
-    timeLabel: '10:14 AM',
-    label: 'Compaction',
-    filename: 'compaction.jpg',
-    localUri:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuD69niK4-9fSetTcz4tsfrjquLN7Bzv88TEs6O-oNnnYKyD2xQ0AUJ9ibuQeiUW_M7Jel86DdLpX_Iu-wcXC-kdGd0zZtbH7vD5S5HSC9AX__DHfAlnyJOcPrtlSGA96za1b2L64dNpGnWBd61e4bOX9Nu-norVuLyPbhJzJrIiQn78w9rRYuoFrYShMgninfj6cGrdd3xiwL6U6xbnEf-MQZ-vAtrhzHQ6X-t7RvE',
-  },
-  {
-    clientPhotoId: 'fallback-2',
-    chainageTag: 'CH 2+300',
-    timeLabel: '10:18 AM',
-    label: 'Moisture Pit',
-    filename: 'moisture_pit.jpg',
-    localUri:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuCryhd00A0EfMpiFer2ySyxSArdJVsrIYNwf5Up2hsxZ_ELYJDvEwjcVLf-fQAW6O-JgAMzlydMQmHoY4NExtvJJNLuukb9cUpjKir1Qi8stBOyXTmFr0u_Wn1zswxxgWldfaxWijI_NTQbonoDqG_GtzDvC7xqBDUuGBJmvUcCoM5KpAYBq5uWIeYjZz_IFu3zA476NGYqfxddJbN_3P8-A6yBclAht_VPw2KpNU0',
-  },
-  {
-    clientPhotoId: 'fallback-3',
-    chainageTag: 'CH 2+450',
-    timeLabel: '10:22 AM',
-    label: 'Peg Level',
-    filename: 'peg_level.jpg',
-    localUri:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuDhXxUkpI5x-UjROHltjYbviqRF1rfDcxJWCGp4VASIwdSs7B8eYH1iWs1C23LmaQ8n3zOW_8gx9IeU5zpTfwNyT5IRyOpF0XrBWt5Udo06fpeOyFRiWBZRT-09HdzVx33owl-rirZFZNinABP4qWCjyGNkhn_NsC0yRd0Z8NesUrwa_JeMWh8QtowTOETthVQbhGqCecRFLEceb-MmihW3EiwnHW9N3nznVJlI9ao',
-  },
-];
-
 function distanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -67,7 +37,7 @@ export default function InspectionDecisionScreen({ route, navigation }: Props) {
   const { rfis, isOnline, saveInspectionOffline } = useInspectionStore();
   const rfi = rfis.find((item) => item.id === rfiId);
 
-  const evidencePhotos = routePhotos && routePhotos.length > 0 ? routePhotos : FALLBACK_EVIDENCE;
+  const evidencePhotos = routePhotos ?? [];
   const capturedNotes =
     routeNotes ??
     'Subgrade surface inspected across chainage 2+000 to 2+500. Roller passes verified; moisture content within allowable 2% OMC tolerance.';

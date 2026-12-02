@@ -29,11 +29,13 @@ export default function SyncCenterScreen() {
       return;
     }
 
-    const { syncedCount, conflictMessage } = await syncAllPending();
+    const { syncedCount, conflictMessage, errorMessage } = await syncAllPending();
     if (syncedCount === 0 && syncQueue.length > 0) {
       Alert.alert(
         'Sync Deferred',
-        'Could not reach server or session token expired. Records remain safe in local queue.'
+        errorMessage
+          ? `Upload paused: ${errorMessage}. Records remain safe in local queue.`
+          : 'Could not reach server or session token expired. Records remain safe in local queue.'
       );
       return;
     }
@@ -41,6 +43,8 @@ export default function SyncCenterScreen() {
       'Synchronization Complete',
       conflictMessage
         ? `Synced ${syncedCount} inspection(s). Server Rule Applied: ${conflictMessage}`
+        : errorMessage
+        ? `Synced ${syncedCount} inspection(s). Remaining queued item failed: ${errorMessage}`
         : `Successfully synchronized ${syncedCount} inspection(s) and attached photos.`
     );
   };

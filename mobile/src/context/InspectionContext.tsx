@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
@@ -37,7 +37,11 @@ interface InspectionContextValue {
   storageInfo: { availableGb: number; totalGb: number; lowStorageWarning: boolean };
   refreshRFIs: () => Promise<void>;
   saveInspectionOffline: (payload: OfflineSyncInspectionPayload) => Promise<void>;
-  syncAllPending: () => Promise<{ syncedCount: number; conflictMessage?: string }>;
+  syncAllPending: () => Promise<{
+    syncedCount: number;
+    conflictMessage?: string;
+    errorMessage?: string;
+  }>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -51,6 +55,11 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
   const [isOnline, setIsOnline] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [storageInfo] = useState(() => getStorageHealth());
+  const syncPromiseRef = useRef<Promise<{
+    syncedCount: number;
+    conflictMessage?: string;
+    errorMessage?: string;
+  }> | null>(null);
 
   const refreshRFIs = useCallback(async () => {
     try {
@@ -67,49 +76,65 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const syncAllPending = useCallback(async () => {
-    const currentQueue = await loadSyncQueue();
-    if (currentQueue.length === 0) {
-      return { syncedCount: 0 };
+    if (syncPromiseRef.current) {
+      return syncPromiseRef.current;
     }
 
-    setIsSyncing(true);
-    const remaining: OfflineSyncInspectionPayload[] = [];
-    let syncedCount = 0;
-    let conflictMessage: string | undefined;
+    const runner = async (): Promise<{
+      syncedCount: number;
+      conflictMessage?: string;
+      errorMessage?: string;
+    }> => {
+      const currentQueue = await loadSyncQueue();
+      if (currentQueue.length === 0) {
+        return { syncedCount: 0 };
+      }
 
-    try {
-      for (const item of currentQueue) {
-        try {
-          const res = await syncSingleInspection(item);
-          cleanupSyncedPhotos(item.photos);
-          syncedCount += 1;
-          if (res.conflictResolution) {
-            conflictMessage = res.conflictResolution;
+      setIsSyncing(true);
+      const remaining: OfflineSyncInspectionPayload[] = [];
+      let syncedCount = 0;
+      let conflictMessage: string | undefined;
+      let errorMessage: string | undefined;
+
+      try {
+        for (const item of currentQueue) {
+          try {
+            const res = await syncSingleInspection(item);
+            cleanupSyncedPhotos(item.photos);
+            syncedCount += 1;
+            if (res.conflictResolution) {
+              conflictMessage = res.conflictResolution;
+            }
+          } catch (err) {
+            errorMessage = (err as Error).message || 'Network or server error';
+            remaining.push(item);
           }
-        } catch {
-          remaining.push(item);
         }
+
+        await saveSyncQueue(remaining);
+        setSyncQueue(remaining);
+
+        if (syncedCount > 0) {
+          const entry: SyncHistoryEntry = {
+            id: `Batch #${Math.floor(1043 + Math.random() * 50)}`,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            desc: `${syncedCount} inspection record(s) synced safely`,
+            conflictNote: conflictMessage,
+          };
+          const nextHist = await appendSyncHistory(entry);
+          setSyncHistory(nextHist);
+          await refreshRFIs();
+        }
+      } finally {
+        setIsSyncing(false);
+        syncPromiseRef.current = null;
       }
 
-      await saveSyncQueue(remaining);
-      setSyncQueue(remaining);
+      return { syncedCount, conflictMessage, errorMessage };
+    };
 
-      if (syncedCount > 0) {
-        const entry: SyncHistoryEntry = {
-          id: `Batch #${Math.floor(1043 + Math.random() * 50)}`,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          desc: `${syncedCount} inspection record(s) synced safely`,
-          conflictNote: conflictMessage,
-        };
-        const nextHist = await appendSyncHistory(entry);
-        setSyncHistory(nextHist);
-        await refreshRFIs();
-      }
-    } finally {
-      setIsSyncing(false);
-    }
-
-    return { syncedCount, conflictMessage };
+    syncPromiseRef.current = runner();
+    return syncPromiseRef.current;
   }, [refreshRFIs]);
 
   // Hydrate persisted offline state on app launch (survives force-close & restart)
@@ -162,13 +187,25 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
     return () => sub.remove();
   }, [isOnline, refreshRFIs, syncAllPending]);
 
-  const saveInspectionOffline = useCallback(async (payload: OfflineSyncInspectionPayload) => {
-    const updatedQueue = await enqueueOfflineInspection(payload);
-    setSyncQueue(updatedQueue);
-    setRfis((prev) =>
-      prev.map((r) => (r.id === payload.rfiCode ? { ...r, status: payload.decision } : r))
-    );
-  }, []);
+  const saveInspectionOffline = useCallback(
+    async (payload: OfflineSyncInspectionPayload) => {
+      const updatedQueue = await enqueueOfflineInspection(payload);
+      setSyncQueue(updatedQueue);
+      setRfis((prev) =>
+        prev.map((r) => (r.id === payload.rfiCode ? { ...r, status: payload.decision } : r))
+      );
+      try {
+        const net = await Network.getNetworkStateAsync();
+        const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
+        if (connected) {
+          void syncAllPending();
+        }
+      } catch {
+        // Keep in persistent offline queue
+      }
+    },
+    [syncAllPending]
+  );
 
   const signIn = useCallback(
     async (email: string, password: string) => {

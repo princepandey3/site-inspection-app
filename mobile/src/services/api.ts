@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File } from 'expo-file-system';
+import { uploadAsync, FileSystemUploadType } from 'expo-file-system/legacy';
 import type { ContractorPhotoItem, RFIItem } from '../data/mockData';
 import {
   STORAGE_KEYS,
@@ -43,9 +45,18 @@ async function mobileFetch<T>(path: string, options: RequestInit = {}): Promise<
       ...(options.headers || {}),
     },
   });
-  const data = await res.json();
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    data = { error: text || `Request failed (${res.status})` };
+  }
   if (!res.ok) {
-    throw new ApiHttpError(data.error || `Request failed (${res.status})`, res.status);
+    throw new ApiHttpError(
+      String(data.error || `Request failed (${res.status})`),
+      res.status
+    );
   }
   return data as T;
 }
@@ -154,34 +165,67 @@ export async function syncSingleInspection(item: OfflineSyncInspectionPayload): 
     body: JSON.stringify(item),
   });
 
-  for (const photo of item.photos) {
-    if (photo.localUri.startsWith('file://')) {
-      const formData = new FormData();
-      formData.append('clientPhotoId', photo.clientPhotoId);
-      formData.append('chainageTag', photo.chainageTag);
-      formData.append('label', photo.label);
-      formData.append('photo', {
-        uri: photo.localUri,
-        name: photo.filename,
-        type: 'image/jpeg',
-      } as unknown as Blob);
+  const token = await loadMobileAuthToken();
 
-      await mobileFetch(`/sync/inspections/${item.clientInspectionId}/photos`, {
-        method: 'POST',
-        body: formData,
-      });
-    } else {
-      await mobileFetch(`/sync/inspections/${item.clientInspectionId}/photos`, {
+  for (const photo of item.photos) {
+    const isLocalUri =
+      photo.localUri.startsWith('file://') || photo.localUri.startsWith('content://');
+
+    if (isLocalUri) {
+      let localExists = true;
+      if (photo.localUri.startsWith('file://')) {
+        try {
+          localExists = new File(photo.localUri).exists;
+        } catch {
+          localExists = false;
+        }
+      }
+
+      if (localExists) {
+        const uploadRes = await uploadAsync(
+          `${API_BASE}/sync/inspections/${encodeURIComponent(item.clientInspectionId)}/photos`,
+          photo.localUri,
+          {
+            httpMethod: 'POST',
+            uploadType: FileSystemUploadType.MULTIPART,
+            fieldName: 'photo',
+            mimeType: 'image/jpeg',
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            parameters: {
+              clientPhotoId: photo.clientPhotoId,
+              chainageTag: photo.chainageTag,
+              label: photo.label,
+            },
+          }
+        );
+
+        if (uploadRes.status < 200 || uploadRes.status >= 300) {
+          let errMsg = `Photo upload failed (${uploadRes.status})`;
+          try {
+            const parsed = JSON.parse(uploadRes.body) as { error?: string };
+            if (parsed.error) errMsg = parsed.error;
+          } catch {
+            // keep HTTP status error
+          }
+          throw new ApiHttpError(errMsg, uploadRes.status);
+        }
+        continue;
+      }
+    }
+
+    await mobileFetch(
+      `/sync/inspections/${encodeURIComponent(item.clientInspectionId)}/photos`,
+      {
         method: 'POST',
         body: JSON.stringify({
           clientPhotoId: photo.clientPhotoId,
           filename: photo.filename,
-          url: photo.localUri,
+          url: photo.localUri.startsWith('http') ? photo.localUri : `/uploads/${photo.filename}`,
           chainageTag: photo.chainageTag,
           label: photo.label,
         }),
-      });
-    }
+      }
+    );
   }
 
   return {

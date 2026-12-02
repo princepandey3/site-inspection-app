@@ -290,8 +290,27 @@ router.post(
         uploadedAt: new Date(),
       };
 
-      inspection.photos.push(newPhoto);
-      await inspection.save();
+      const updatedInspection = await Inspection.findOneAndUpdate(
+        {
+          _id: inspection._id,
+          'photos.clientPhotoId': { $ne: clientPhotoId },
+        },
+        {
+          $push: { photos: newPhoto },
+        },
+        { new: true }
+      );
+
+      if (!updatedInspection) {
+        const latest = await Inspection.findById(inspection._id);
+        const dup = latest?.photos.find((p) => p.clientPhotoId === clientPhotoId) ?? newPhoto;
+        res.status(200).json({
+          photo: dup,
+          totalPhotos: latest?.photos.length ?? inspection.photos.length,
+          deduplicated: true,
+        });
+        return;
+      }
 
       await recordAudit({
         entityType: 'Photo',
@@ -311,7 +330,7 @@ router.post(
 
       res.status(201).json({
         photo: newPhoto,
-        totalPhotos: inspection.photos.length,
+        totalPhotos: updatedInspection.photos.length,
         deduplicated: false,
       });
     } catch (err) {

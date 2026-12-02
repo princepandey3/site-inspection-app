@@ -26,35 +26,7 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InspectionForm'>;
 
-const DEFAULT_PHOTOS: OfflinePhotoRecord[] = [
-  {
-    clientPhotoId: 'sample-1',
-    chainageTag: 'CH 2+120',
-    timeLabel: '10:14 AM',
-    label: 'Compaction',
-    filename: 'compaction.jpg',
-    localUri:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuD4_xx3vP4OEyx0suJUBRqUh0RhN8AAuafV6CY5Jkzz2eoRZYiZ1Mwv7YCeSoZMQxgj6tlBlF7ARw7bwSD7Gz0Stz6MLhHBMB9fOdsGzzCHWK-a899j-hC8cq2qEaGQlZ6BWh8b2nUmGAAtI6v_FG7CjFjHzBJwPoyWQNDqLBGMXsjhP6T9JPKHJ2L8FJoD2GA-XYAfvsyk-xSp_OWUp6E3N5YpK3P7DUDhljr-aPM',
-  },
-  {
-    clientPhotoId: 'sample-2',
-    chainageTag: 'CH 2+300',
-    timeLabel: '10:18 AM',
-    label: 'Moisture Pit',
-    filename: 'moisture_pit.jpg',
-    localUri:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuAnmEi2-JF7YHQIfrcK5OJ5XAwdEmvUPA7jhpRpoVzhkfojGNjohqoZ_rVuDBsCP3BtXrzoaN1QpyidZ3LN_1wXQ-iYtXrCmTCn52mlJl0VnO6gQEklWKOb2t_Xz3216h8wccdHCRDNemdlKn3mlEWZylAip4zQyxgk5TKjYE-UmMDQynCFkyG1WwM9ryMUbht3OcrIwtNcgLraTyjSW4GVsS-KVeWHD0xCluo9bsw',
-  },
-  {
-    clientPhotoId: 'sample-3',
-    chainageTag: 'CH 2+450',
-    timeLabel: '10:22 AM',
-    label: 'Peg Level Check',
-    filename: 'peg_level_check.jpg',
-    localUri:
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuCp8QAkq7riuhScWveMZaU2cZa0tobOEpgPwZGoe4k6NQZJDVJQ5pLnVrkUpI3_MHbgbtXdqUR2AO2uglg8BI-qiJfBV58T8p8widh0wy5wVjdlzEta6gfts_FtVcgoivQeH6QfucLK7z0rV7zVVuF0JoWCAGqxwLNZ1kvColT3CEwCkdo9kJZ0BUJkyUwWtoeaA3Loks2TRAu9pO279QYXqNzG3xVjiYNMUdo1UOQ',
-  },
-];
+const DEFAULT_PHOTOS: OfflinePhotoRecord[] = [];
 
 export default function InspectionFormScreen({ route, navigation }: Props) {
   const { rfiId } = route.params;

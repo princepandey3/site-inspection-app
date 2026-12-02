@@ -15,9 +15,16 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://site-inspection-app-3gsm.onrender.com/api"
       }
     },
-    "production": {}
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://site-inspection-app-3gsm.onrender.com/api"
+      }
+    }
   },
   "submit": {
     "production": {}

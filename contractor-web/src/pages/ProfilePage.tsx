@@ -82,15 +82,6 @@ export default function ProfilePage() {
   return (
     <PortalLayout pageTitle="Profile & Settings">
       <main className="flex-1 p-6 lg:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto">
-        <section className="flex flex-col gap-0.5">
-          <h1 className="text-[28px] leading-[36px] font-semibold text-on-surface tracking-tight">
-            Profile &amp; Settings
-          </h1>
-          <p className="text-[14px] text-on-surface-variant">
-            Manage your contractor account and company information.
-          </p>
-        </section>
-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column */}
           <div className="lg:col-span-7 flex flex-col gap-6">

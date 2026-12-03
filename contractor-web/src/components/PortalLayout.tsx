@@ -109,9 +109,9 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded transition-colors ${
+                  `flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors ${
                     isActive
-                      ? 'bg-action text-on-action font-semibold'
+                      ? 'bg-[#16A34A] text-white font-semibold shadow-sm'
                       : 'text-primary-90 hover:bg-primary-20 hover:text-on-primary font-medium'
                   }`
                 }
@@ -171,9 +171,9 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
                     to={item.to}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3.5 py-2.5 rounded transition-colors ${
+                      `flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors ${
                         isActive
-                          ? 'bg-action text-on-action font-semibold'
+                          ? 'bg-[#16A34A] text-white font-semibold shadow-sm'
                           : 'text-primary-90 hover:bg-primary-20 hover:text-on-primary'
                       }`
                     }

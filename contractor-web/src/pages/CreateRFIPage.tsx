@@ -189,22 +189,14 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
   return (
     <PortalLayout pageTitle="Create New RFI">
       <main className="flex-1 p-6 lg:p-8 flex flex-col gap-6 max-w-5xl w-full mx-auto">
-        {/* Breadcrumb & Page Header */}
-        <div className="flex flex-col gap-1">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[12px] font-medium">
-            <Link to="/dashboard" className="text-action hover:text-action-hover">
-              Dashboard
-            </Link>
-            <span className="text-on-surface-variant">/</span>
-            <span className="text-on-surface-variant">Create New RFI</span>
-          </nav>
-          <h1 className="text-[28px] leading-[36px] font-semibold text-on-surface tracking-tight">
-            Create New RFI
-          </h1>
-          <p className="text-[14px] text-on-surface-variant">
-            Submit a new Request for Inspection for completed construction work.
-          </p>
-        </div>
+        {/* Breadcrumb */}
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[12px] font-medium">
+          <Link to="/dashboard" className="text-action hover:text-action-hover">
+            Dashboard
+          </Link>
+          <span className="text-on-surface-variant">/</span>
+          <span className="text-on-surface-variant">Create New RFI</span>
+        </nav>
 
         {/* Submission Success Banner */}
         {submittedId && (

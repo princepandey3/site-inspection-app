@@ -100,8 +100,12 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
   return (
     <PortalLayout pageTitle="My RFIs">
       <main className="flex-1 p-6 lg:p-8 flex flex-col gap-4 max-w-7xl w-full mx-auto">
-        {/* Quick Actions */}
-        <section className="flex flex-wrap items-center justify-end gap-2">
+        {/* Quick Actions & Subtitle */}
+        <section className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-[14px] text-on-surface-variant">
+            View and track all your inspection requests.
+          </p>
+
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

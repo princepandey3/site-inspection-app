@@ -128,10 +128,8 @@ export default function DashboardScreen({ navigation }: Props) {
               <Text style={styles.syncNowText}>
                 {syncState === 'syncing'
                   ? 'Syncing...'
-                  : syncState === 'synced'
-                  ? 'Synced!'
-                  : syncState === 'complete'
-                  ? 'Sync Complete'
+                  : syncState === 'synced' || syncState === 'complete'
+                  ? 'Synced'
                   : 'Sync Now'}
               </Text>
             </TouchableOpacity>
@@ -396,7 +394,8 @@ const styles = StyleSheet.create({
   syncCard: {
     backgroundColor: '#0f172a',
     borderRadius: 14,
-    padding: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
     borderWidth: 1,
     borderColor: '#1e293b',
     gap: 14,
@@ -416,9 +415,11 @@ const styles = StyleSheet.create({
   syncTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
   syncSub: { color: '#cbd5e1', fontSize: 13, fontWeight: '500', marginTop: 2 },
   syncBottom: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    width: '100%',
     paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: '#1e293b',
@@ -426,34 +427,39 @@ const styles = StyleSheet.create({
   syncPendingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   syncCountBadge: {
-    minWidth: 32,
-    height: 32,
+    minWidth: 30,
+    height: 30,
     paddingHorizontal: 6,
     borderRadius: 6,
     backgroundColor: '#fea619',
     justifyContent: 'center',
     alignItems: 'center',
+    flexShrink: 0,
   },
-  syncCountText: { color: '#2a1700', fontSize: 15, fontWeight: '800' },
+  syncCountText: { color: '#2a1700', fontSize: 14, fontWeight: '800' },
   syncPendingLabel: {
     flex: 1,
     flexShrink: 1,
     color: '#e2e8f0',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '500',
+    lineHeight: 17,
   },
   syncNowBtn: {
-    width: '100%',
-    height: 44,
+    height: 40,
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     backgroundColor: '#fea619',
-    paddingHorizontal: 16,
+    paddingHorizontal: 13,
     borderRadius: 8,
   },
   syncNowText: { color: '#2a1700', fontSize: 13, fontWeight: '700' },

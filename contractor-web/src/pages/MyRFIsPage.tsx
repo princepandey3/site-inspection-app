@@ -32,6 +32,12 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
     field: null,
     asc: true,
   });
+  const PAGE_SIZE = 5;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, pkgFilter, layerFilter, activeStatus]);
 
   const filteredRfis = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -62,6 +68,10 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
       prev.field === field ? { field, asc: !prev.asc } : { field, asc: true }
     );
   };
+
+  const totalPages = Math.max(1, Math.ceil(filteredRfis.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRfis = filteredRfis.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const resetFilters = () => {
     setSearch('');
@@ -284,7 +294,7 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
-                {filteredRfis.map((rfi) => (
+                {paginatedRfis.map((rfi) => (
                   <tr
                     key={rfi.id}
                     className={`transition-colors ${
@@ -411,36 +421,39 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
 
           {/* Pagination Controls */}
           <div className="px-4 py-3 border-t border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-4">
-            <span className="text-[12px] text-on-surface-variant tabular-nums">Page 1 of 4</span>
+            <span className="text-[12px] text-on-surface-variant tabular-nums">
+              Page {safePage} of {totalPages} · {filteredRfis.length} RFI
+              {filteredRfis.length === 1 ? '' : 's'}
+            </span>
             <nav aria-label="Pagination" className="flex items-center gap-1.5">
               <button
                 type="button"
-                className="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-on-surface-variant hover:bg-surface-container-low cursor-pointer"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-on-surface hover:bg-surface-container-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Previous
               </button>
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((page) => (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => setCurrentPage(page)}
+                  aria-current={page === safePage ? 'page' : undefined}
+                  className={
+                    page === safePage
+                      ? 'w-8 h-8 rounded-lg bg-action text-[12px] font-medium text-on-action cursor-pointer'
+                      : 'w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-on-surface hover:bg-surface-container-low cursor-pointer'
+                  }
+                >
+                  {page}
+                </button>
+              ))}
               <button
                 type="button"
-                aria-current="page"
-                className="w-8 h-8 rounded-lg bg-action text-[12px] font-medium text-on-action cursor-pointer"
-              >
-                1
-              </button>
-              <button
-                type="button"
-                className="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-on-surface hover:bg-surface-container-low cursor-pointer"
-              >
-                2
-              </button>
-              <button
-                type="button"
-                className="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-on-surface hover:bg-surface-container-low cursor-pointer"
-              >
-                3
-              </button>
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-on-surface hover:bg-surface-container-low cursor-pointer"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-on-surface hover:bg-surface-container-low cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Next
               </button>

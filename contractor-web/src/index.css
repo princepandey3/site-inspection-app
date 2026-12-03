@@ -81,3 +81,61 @@ body {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
   user-select: none;
 }
+
+@keyframes rfiModalIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateY(12px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes rfiPulseRing {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes rfiCircleDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rfiCheckDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.rfi-modal-pop {
+  animation: rfiModalIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.rfi-pulse-ring {
+  animation: rfiPulseRing 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.2s infinite;
+}
+
+.rfi-circle-stroke {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  animation: rfiCircleDraw 0.55s cubic-bezier(0.65, 0, 0.45, 1) 0.1s forwards;
+}
+
+.rfi-check-stroke {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: rfiCheckDraw 0.36s cubic-bezier(0.65, 0, 0.45, 1) 0.52s forwards;
+}

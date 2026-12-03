@@ -56,6 +56,8 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
 
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; name: string } | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
@@ -124,31 +126,37 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
   };
 
   const handleConfirmSubmit = async () => {
+    setSubmitting(true);
     const newId = `RFI-2026-${Math.floor(420 + Math.random() * 70)}`;
     let created = buildRfiRecord('Submitted', newId);
-    if (getAuthToken()) {
-      try {
-        created = await createRFIOnBackend({
-          projectName,
-          packageName: packageName.split('—')[0].trim(),
-          chainageFrom: startChainage,
-          chainageTo: endChainage,
-          layer,
-          description: workDescription,
-          remarks,
-          status: 'Submitted',
-          targetLat: parseFloat(targetLat) || 28.6139,
-          targetLng: parseFloat(targetLng) || 77.209,
-        });
-        await uploadAttachedFiles(created.id);
-      } catch {
-        // Fallback to local state if backend is unavailable
+    try {
+      if (getAuthToken()) {
+        try {
+          created = await createRFIOnBackend({
+            projectName,
+            packageName: packageName.split('—')[0].trim(),
+            chainageFrom: startChainage,
+            chainageTo: endChainage,
+            layer,
+            description: workDescription,
+            remarks,
+            status: 'Submitted',
+            targetLat: parseFloat(targetLat) || 28.6139,
+            targetLng: parseFloat(targetLng) || 77.209,
+          });
+          await uploadAttachedFiles(created.id);
+        } catch {
+          // Fallback to local state if backend is unavailable
+        }
       }
+      onCreateRFI(created);
+      setShowConfirmModal(false);
+      setDraftSaved(false);
+      setSubmittedId(created.id);
+      setShowSuccessModal(true);
+    } finally {
+      setSubmitting(false);
     }
-    onCreateRFI(created);
-    setShowConfirmModal(false);
-    setDraftSaved(false);
-    setSubmittedId(created.id);
   };
 
   const handleSaveDraft = async () => {
@@ -650,12 +658,99 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
               </button>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={handleConfirmSubmit}
-                className="px-5 py-2 rounded-lg bg-action text-[13px] font-medium text-on-action hover:bg-action-hover cursor-pointer"
+                className="px-5 py-2 rounded-lg bg-action text-[13px] font-medium text-on-action hover:bg-action-hover cursor-pointer disabled:opacity-60"
               >
-                Confirm &amp; Submit
+                {submitting ? 'Submitting...' : 'Confirm & Submit'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Animated Success Popup Modal */}
+      {showSuccessModal && submittedId && (
+        <div
+          className="fixed inset-0 z-50 bg-on-surface/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="RFI submitted successfully"
+        >
+          <div className="rfi-modal-pop bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-md w-full p-7 flex flex-col items-center text-center gap-5 shadow-xl">
+            <div className="relative flex items-center justify-center w-20 h-20">
+              <span className="rfi-pulse-ring absolute inset-0 rounded-full bg-success/25" />
+              <div className="w-20 h-20 rounded-full bg-success-container flex items-center justify-center">
+                <svg className="w-12 h-12" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+                  <circle
+                    className="rfi-circle-stroke"
+                    cx="26"
+                    cy="26"
+                    r="23"
+                    stroke="#15803D"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    className="rfi-check-stroke"
+                    d="M15 27.5L22.5 34.5L37.5 18.5"
+                    stroke="#15803D"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="inline-flex items-center justify-center self-center px-3 py-1 rounded-full bg-success-container text-[12px] font-semibold text-on-success-container tabular-nums">
+                {submittedId}
+              </span>
+              <h3 className="text-[22px] leading-[28px] font-semibold text-on-surface mt-1">
+                RFI Submitted Successfully!
+              </h3>
+              <p className="text-[14px] text-on-surface-variant">
+                Your inspection request has been saved and dispatched to the Resident Engineer.
+              </p>
+            </div>
+
+            <div className="w-full bg-surface border border-outline-variant rounded-xl p-3.5 text-left flex flex-col gap-1 text-[12px]">
+              <div className="flex items-center justify-between">
+                <span className="text-on-surface-variant">Package &amp; Layer</span>
+                <span className="font-medium text-on-surface">{layer}</span>
+              </div>
+              <div className="flex items-center justify-between tabular-nums">
+                <span className="text-on-surface-variant">Chainage Scope</span>
+                <span className="font-medium text-on-surface">
+                  {startChainage} → {endChainage} ({lengthMetres ?? 0} m)
+                </span>
+              </div>
+            </div>
+
+            <div className="w-full flex flex-col sm:flex-row items-center gap-2.5 pt-1">
+              <Link
+                to={`/rfis/${submittedId}`}
+                className="w-full sm:flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-action text-[13px] font-semibold text-on-action hover:bg-action-hover"
+              >
+                <span>View RFI Details</span>
+                <span className="material-symbols-outlined text-base">arrow_forward</span>
+              </Link>
+              <Link
+                to="/my-rfis"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-[13px] font-semibold text-on-surface hover:bg-surface-container-low"
+              >
+                My RFIs
+              </Link>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowSuccessModal(false)}
+              className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface cursor-pointer"
+            >
+              Close &amp; Create Another
+            </button>
           </div>
         </div>
       )}

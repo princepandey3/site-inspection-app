@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { CONTRACTOR_PROFILE } from '../data/mockData';
-import { setAuthToken } from '../services/api';
+import {
+  type BackendAuditLog,
+  fetchAuditLogsFromBackend,
+  getAuthToken,
+  setAuthToken,
+} from '../services/api';
 
 interface PortalLayoutProps {
   pageTitle: string;
@@ -10,24 +15,75 @@ interface PortalLayoutProps {
 
 interface NotificationItem {
   id: string;
+  rfiCode?: string;
   title: string;
   desc: string;
   isError?: boolean;
 }
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
+const FALLBACK_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-0417',
+    rfiCode: 'RFI-2026-0417',
     title: 'RFI-2026-0417 Approved',
     desc: 'Resident Engineer cleared WMM Layer.',
   },
   {
     id: 'notif-0416',
+    rfiCode: 'RFI-2026-0416',
     title: 'RFI-2026-0416 Rejected',
     desc: 'Field density below 98% MDD threshold.',
     isError: true,
   },
 ];
+
+function mapAuditLogToNotification(log: BackendAuditLog, idx: number): NotificationItem | null {
+  const id = String(log._id || `${log.action}-${log.createdAt}-${idx}`);
+  const timeStr = log.createdAt ? new Date(log.createdAt).toLocaleString() : '';
+  const code = (log as { rfiCode?: string }).rfiCode;
+
+  if (log.action === 'INSPECTION_SYNCED') {
+    const decision = String(log.newValue || 'Inspected');
+    return {
+      id,
+      rfiCode: code,
+      title: `${code || 'RFI'} ${decision}`,
+      desc: `${log.actorName} • ${timeStr}`,
+      isError: decision === 'Rejected',
+    };
+  }
+  if (log.action === 'CONFLICT_RESOLVED') {
+    return {
+      id,
+      rfiCode: code,
+      title: `${code || 'RFI'} Conflict Resolved`,
+      desc: `Status: ${String(log.newValue || '')} • ${timeStr}`,
+      isError: String(log.newValue) === 'Rejected',
+    };
+  }
+  if (
+    log.action === 'RFI_CREATED_AND_SUBMITTED' ||
+    log.action === 'RFI_SUBMITTED' ||
+    log.action === 'RFI_RESUBMITTED' ||
+    log.action === 'RFI_EDITED' ||
+    log.action === 'RFI_LOCKED_FOR_INSPECTION'
+  ) {
+    const labelMap: Record<string, string> = {
+      RFI_CREATED_AND_SUBMITTED: 'Submitted',
+      RFI_SUBMITTED: 'Submitted',
+      RFI_RESUBMITTED: 'Resubmitted',
+      RFI_EDITED: 'Updated',
+      RFI_LOCKED_FOR_INSPECTION: 'Inspection Started',
+    };
+    return {
+      id,
+      rfiCode: code,
+      title: `${code || 'RFI'} ${labelMap[log.action] || log.action}`,
+      desc: `${log.actorName} • ${timeStr}`,
+    };
+  }
+  return null;
+}
 
 const READ_NOTIFS_KEY = 'siteinspect_read_notifications';
 
@@ -63,9 +119,38 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(
+    getAuthToken() ? [] : FALLBACK_NOTIFICATIONS
+  );
   const [readIds, setReadIds] = useState<string[]>(loadReadNotificationIds);
 
-  const unreadNotifications = INITIAL_NOTIFICATIONS.filter((n) => !readIds.includes(n.id));
+  const loadLiveNotifications = useCallback(() => {
+    if (!getAuthToken()) return;
+    fetchAuditLogsFromBackend()
+      .then(({ logs }) => {
+        const mapped = logs
+          .map(mapAuditLogToNotification)
+          .filter((item): item is NotificationItem => item !== null)
+          .slice(0, 15);
+        setNotifications(mapped);
+      })
+      .catch(() => {
+        // Keep currently loaded notifications if offline
+      });
+  }, []);
+
+  useEffect(() => {
+    loadLiveNotifications();
+    const onFocus = () => loadLiveNotifications();
+    window.addEventListener('focus', onFocus);
+    const poll = window.setInterval(loadLiveNotifications, 15000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(poll);
+    };
+  }, [loadLiveNotifications]);
+
+  const unreadNotifications = notifications.filter((n) => !readIds.includes(n.id));
 
   const markNotificationsRead = (ids: string[]) => {
     const next = Array.from(new Set([...readIds, ...ids]));
@@ -273,7 +358,13 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => markNotificationsRead([item.id])}
+                          onClick={() => {
+                            markNotificationsRead([item.id]);
+                            setShowNotifs(false);
+                            if (item.rfiCode) {
+                              navigate(`/rfis/${item.rfiCode}`);
+                            }
+                          }}
                           className="w-full text-left py-2.5 hover:bg-surface px-1 rounded transition-colors cursor-pointer"
                         >
                           <p

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import * as Speech from 'expo-speech';
 import { RootStackParamList } from '../navigation/types';
 import { colors, radius, spacing } from '../theme/theme';
 import { useInspectionStore } from '../context/InspectionContext';
@@ -45,13 +46,49 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
   const [gpsUpdating, setGpsUpdating] = useState(false);
   const [deviceNow, setDeviceNow] = useState<Date>(() => new Date());
   const [gpsTimestamp, setGpsTimestamp] = useState<number | null>(null);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const notesInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setDeviceNow(new Date());
     }, 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      Speech.stop();
+    };
   }, []);
+
+  const handleToggleSpeak = async () => {
+    try {
+      const speaking = await Speech.isSpeakingAsync();
+      if (speaking || isSpeaking) {
+        await Speech.stop();
+        setIsSpeaking(false);
+        return;
+      }
+      const textToRead =
+        notes.trim() || `Inspection ${rfiId}. Layer ${rfi?.layer ?? 'Subgrade'}.`;
+      setIsSpeaking(true);
+      Speech.speak(textToRead, {
+        language: 'en-US',
+        rate: 0.95,
+        onDone: () => setIsSpeaking(false),
+        onStopped: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      });
+    } catch {
+      setIsSpeaking(false);
+    }
+  };
+
+  const handleVoiceDictateFocus = () => {
+    notesInputRef.current?.focus();
+    Alert.alert(
+      'Voice Dictation Ready',
+      'Tap the microphone icon on your phone keyboard to dictate inspection notes hands-free.'
+    );
+  };
 
   useEffect(() => {
     let active = true;
@@ -410,16 +447,29 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
               <MaterialIcons name="edit-note" size={20} color={colors.primary} />
               <Text style={styles.cardTitle}>Inspection Notes</Text>
             </View>
-            <TouchableOpacity
-              style={styles.speechBtn}
-              onPress={() => Alert.alert('Speech-to-Text', 'Listening for site notes...')}
-            >
-              <MaterialIcons name="mic" size={16} color={colors.primary} />
-              <Text style={styles.speechText}>Speech-to-Text</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TouchableOpacity
+                style={[styles.speechBtn, isSpeaking && { backgroundColor: '#dcfce7' }]}
+                onPress={handleToggleSpeak}
+              >
+                <MaterialIcons
+                  name={isSpeaking ? 'stop-circle' : 'volume-up'}
+                  size={16}
+                  color={isSpeaking ? '#15803d' : colors.primary}
+                />
+                <Text style={[styles.speechText, isSpeaking && { color: '#15803d' }]}>
+                  {isSpeaking ? 'Stop' : 'Read'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.speechBtn} onPress={handleVoiceDictateFocus}>
+                <MaterialIcons name="mic" size={16} color={colors.primary} />
+                <Text style={styles.speechText}>Dictate</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <TextInput
+            ref={notesInputRef}
             style={styles.notesInput}
             value={notes}
             onChangeText={setNotes}

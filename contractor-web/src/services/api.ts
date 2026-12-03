@@ -101,8 +101,9 @@ export async function createRFIOnBackend(payload: {
   return mapBackendRfi(data.rfi);
 }
 
-export async function fetchAuditLogsFromBackend(rfiCode: string) {
-  return apiFetch<{ logs: BackendAuditLog[] }>(`/audit?rfiCode=${encodeURIComponent(rfiCode)}`);
+export async function fetchAuditLogsFromBackend(rfiCode?: string) {
+  const qs = rfiCode ? `?rfiCode=${encodeURIComponent(rfiCode)}` : '';
+  return apiFetch<{ logs: BackendAuditLog[] }>(`/audit${qs}`);
 }
 
 export interface BackendAuditLog {

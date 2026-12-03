@@ -1,12 +1,14 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Modal,
   Alert,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
@@ -17,15 +19,88 @@ import { spacing } from '../theme/theme';
 import { USER_PROFILE } from '../data/mockData';
 import { useInspectionStore } from '../context/InspectionContext';
 
+const MOBILE_READ_NOTIFS_KEY = '@siteinspect/mobile_read_notifs';
+
+interface DashboardNotification {
+  id: string;
+  title: string;
+  body: string;
+  severity: 'error' | 'warning' | 'info';
+  rfiId?: string;
+  goToSync?: boolean;
+}
+
 type Props = CompositeScreenProps<
   BottomTabScreenProps<MainTabParamList, 'Home'>,
   NativeStackScreenProps<RootStackParamList>
 >;
 
 export default function DashboardScreen({ navigation }: Props) {
-  const { rfis, syncQueue, syncHistory, refreshRFIs, syncAllPending, isSyncing } =
+  const { rfis, syncQueue, syncHistory, userProfile, refreshRFIs, syncAllPending, isSyncing } =
     useInspectionStore();
   const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced' | 'complete'>('idle');
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    AsyncStorage.getItem(MOBILE_READ_NOTIFS_KEY)
+      .then((raw) => {
+        if (raw) setReadNotifIds(JSON.parse(raw) as string[]);
+      })
+      .catch(() => {});
+  }, []);
+
+  const allNotifications = useMemo<DashboardNotification[]>(() => {
+    const items: DashboardNotification[] = [];
+    for (const rfi of rfis) {
+      if (rfi.status === 'Overdue') {
+        items.push({
+          id: `overdue-${rfi.id}`,
+          title: `${rfi.id} Overdue`,
+          body: `${rfi.section} • ${rfi.layer} exceeded 2 working-day limit.`,
+          severity: 'error',
+          rfiId: rfi.id,
+        });
+      }
+    }
+    for (const hist of syncHistory) {
+      if (hist.conflictNote) {
+        items.push({
+          id: `conflict-${hist.id}-${hist.time}`,
+          title: `Sync Conflict Resolved (${hist.id})`,
+          body: hist.conflictNote,
+          severity: 'warning',
+          goToSync: true,
+        });
+      }
+    }
+    if (syncQueue.length > 0) {
+      items.push({
+        id: `queue-${syncQueue.map((q) => q.clientInspectionId).join(',')}`,
+        title: `${syncQueue.length} Pending Upload${syncQueue.length > 1 ? 's' : ''}`,
+        body: 'Saved safely offline and ready to sync.',
+        severity: 'info',
+        goToSync: true,
+      });
+    }
+    return items;
+  }, [rfis, syncHistory, syncQueue]);
+
+  const unreadNotifications = allNotifications.filter((n) => !readNotifIds.includes(n.id));
+
+  const markNotificationsRead = async (ids: string[]) => {
+    const next = Array.from(new Set([...readNotifIds, ...ids]));
+    setReadNotifIds(next);
+    await AsyncStorage.setItem(MOBILE_READ_NOTIFS_KEY, JSON.stringify(next)).catch(() => {});
+  };
+
+  const firstName = (userProfile?.name || USER_PROFILE.name).split(' ')[0] || 'Rahul';
+  const avatarInitials = (userProfile?.name || USER_PROFILE.name)
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
 
   useFocusEffect(
     useCallback(() => {
@@ -55,29 +130,22 @@ export default function DashboardScreen({ navigation }: Props) {
         {/* Header Greeting Area */}
         <View style={styles.topHeader}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.greeting}>Hi, Rahul</Text>
+            <Text style={styles.greeting}>Hi, {firstName}</Text>
             <Text style={styles.projectSub}>{USER_PROFILE.project}</Text>
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity
               style={styles.notifBtn}
-              onPress={() =>
-                Alert.alert(
-                  'Notifications',
-                  overdueCount > 0
-                    ? `${overdueCount} overdue RFI(s) and ${syncQueue.length} pending sync item(s) require attention.`
-                    : 'All assigned RFIs are within working-day deadlines.'
-                )
-              }
+              onPress={() => setNotifModalOpen(true)}
             >
               <MaterialIcons name="notifications" size={22} color="#0b1c30" />
-              <View style={styles.notifDot} />
+              {unreadNotifications.length > 0 && <View style={styles.notifDot} />}
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.avatar}
               onPress={() => navigation.navigate('MainTabs', { screen: 'Profile' })}
             >
-              <Text style={styles.avatarText}>{USER_PROFILE.initials}</Text>
+              <Text style={styles.avatarText}>{avatarInitials}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -347,6 +415,129 @@ export default function DashboardScreen({ navigation }: Props) {
           </View>
         </View>
       </ScrollView>
+
+      {/* Real Notifications Modal */}
+      <Modal
+        visible={notifModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setNotifModalOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(11, 28, 48, 0.55)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#ffffff',
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              maxHeight: '72%',
+              padding: 20,
+              gap: 12,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottomWidth: 1,
+                borderBottomColor: '#e5eeff',
+                paddingBottom: 10,
+              }}
+            >
+              <Text style={{ fontSize: 18, fontWeight: '700', color: '#0b1c30' }}>
+                Notifications ({unreadNotifications.length})
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                {unreadNotifications.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => markNotificationsRead(unreadNotifications.map((n) => n.id))}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#2563eb' }}>
+                      Mark all read
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity onPress={() => setNotifModalOpen(false)}>
+                  <MaterialIcons name="close" size={22} color="#0b1c30" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {unreadNotifications.length === 0 ? (
+                <View style={{ paddingVertical: 28, alignItems: 'center', gap: 8 }}>
+                  <MaterialIcons name="notifications-none" size={32} color="#76777d" />
+                  <Text style={{ fontSize: 14, color: '#45464d', fontWeight: '600' }}>
+                    No unread notifications
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ gap: 10, paddingBottom: 16 }}>
+                  {unreadNotifications.map((item) => (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={{
+                        flexDirection: 'row',
+                        gap: 10,
+                        padding: 12,
+                        borderRadius: 10,
+                        backgroundColor:
+                          item.severity === 'error'
+                            ? '#ffdad6'
+                            : item.severity === 'warning'
+                            ? '#ffddb8'
+                            : '#eff4ff',
+                      }}
+                      onPress={async () => {
+                        await markNotificationsRead([item.id]);
+                        setNotifModalOpen(false);
+                        if (item.rfiId) {
+                          navigation.navigate('RFIDetails', { rfiId: item.rfiId });
+                        } else if (item.goToSync) {
+                          navigation.navigate('MainTabs', { screen: 'Sync' });
+                        }
+                      }}
+                    >
+                      <MaterialIcons
+                        name={
+                          item.severity === 'error'
+                            ? 'warning'
+                            : item.severity === 'warning'
+                            ? 'call-split'
+                            : 'cloud-upload'
+                        }
+                        size={20}
+                        color={
+                          item.severity === 'error'
+                            ? '#ba1a1a'
+                            : item.severity === 'warning'
+                            ? '#855300'
+                            : '#0b1c30'
+                        }
+                        style={{ marginTop: 2 }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: '#0b1c30' }}>
+                          {item.title}
+                        </Text>
+                        <Text style={{ fontSize: 12, color: '#45464d', marginTop: 2 }}>
+                          {item.body}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

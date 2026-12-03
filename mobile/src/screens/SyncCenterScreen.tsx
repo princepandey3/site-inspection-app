@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -15,6 +16,7 @@ import { useInspectionStore } from '../context/InspectionContext';
 export default function SyncCenterScreen() {
   const { syncQueue, syncHistory, isOnline, isSyncing, syncAllPending } = useInspectionStore();
   const [dismissedConflict, setDismissedConflict] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
 
   const pendingPhotosCount = syncQueue.reduce((sum, item) => sum + item.photos.length, 0);
   const totalPendingItems = syncQueue.length + pendingPhotosCount;
@@ -211,12 +213,14 @@ export default function SyncCenterScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={styles.cardHeading}>Sync History</Text>
-            <Text style={styles.sectionMeta}>LOCAL LOG</Text>
+            <TouchableOpacity onPress={() => setHistoryModalOpen(true)}>
+              <Text style={[styles.sectionMeta, { color: '#2563eb' }]}>SHOW ALL</Text>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.historyBox}>
             {(syncHistory.length > 0
-              ? syncHistory
+              ? syncHistory.slice(0, 3)
               : [
                   {
                     id: 'Initial Cache',
@@ -224,12 +228,12 @@ export default function SyncCenterScreen() {
                     desc: 'No sync uploads recorded yet',
                   },
                 ]
-            ).map((item) => (
-              <View key={item.id + item.time} style={styles.historyRow}>
+            ).map((item, idx) => (
+              <View key={`${item.id}-${item.time}-${idx}`} style={styles.historyRow}>
                 <MaterialIcons
-                  name="check-circle"
+                  name={item.conflictNote ? 'warning' : 'check-circle'}
                   size={18}
-                  color="#009668"
+                  color={item.conflictNote ? '#855300' : '#009668'}
                   style={{ marginTop: 2 }}
                 />
                 <View style={{ flex: 1 }}>
@@ -238,12 +242,100 @@ export default function SyncCenterScreen() {
                     <Text style={styles.historyTime}>{item.time}</Text>
                   </View>
                   <Text style={styles.historyDesc}>{item.desc}</Text>
+                  {item.conflictNote && (
+                    <Text style={[styles.historyDesc, { color: '#855300', marginTop: 2 }]}>
+                      {item.conflictNote}
+                    </Text>
+                  )}
                 </View>
               </View>
             ))}
           </View>
         </View>
       </ScrollView>
+
+      {/* Show All Sync History Modal */}
+      <Modal
+        visible={historyModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setHistoryModalOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(11, 28, 48, 0.55)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#ffffff',
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              maxHeight: '78%',
+              padding: 20,
+              gap: 12,
+            }}
+          >
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardHeading}>
+                All Sync History ({syncHistory.length})
+              </Text>
+              <TouchableOpacity
+                onPress={() => setHistoryModalOpen(false)}
+                style={{ padding: 4 }}
+              >
+                <MaterialIcons name="close" size={24} color="#0b1c30" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={{ gap: 10, paddingBottom: 16 }}>
+                {syncHistory.length === 0 ? (
+                  <View style={styles.historyRow}>
+                    <MaterialIcons name="info-outline" size={18} color="#45464d" />
+                    <Text style={styles.historyDesc}>No sync batches recorded yet.</Text>
+                  </View>
+                ) : (
+                  syncHistory.map((item, idx) => (
+                    <View
+                      key={`modal-${item.id}-${item.time}-${idx}`}
+                      style={[
+                        styles.historyRow,
+                        {
+                          backgroundColor: '#f8f9ff',
+                          padding: 12,
+                          borderRadius: 10,
+                        },
+                      ]}
+                    >
+                      <MaterialIcons
+                        name={item.conflictNote ? 'warning' : 'check-circle'}
+                        size={18}
+                        color={item.conflictNote ? '#855300' : '#009668'}
+                        style={{ marginTop: 2 }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.historyId}>{item.id}</Text>
+                          <Text style={styles.historyTime}>{item.time}</Text>
+                        </View>
+                        <Text style={styles.historyDesc}>{item.desc}</Text>
+                        {item.conflictNote && (
+                          <Text style={[styles.historyDesc, { color: '#855300', marginTop: 3 }]}>
+                            Conflict: {item.conflictNote}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

@@ -1,10 +1,43 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { CONTRACTOR_PROFILE } from '../data/mockData';
+import { setAuthToken } from '../services/api';
 
 interface PortalLayoutProps {
   pageTitle: string;
   children: React.ReactNode;
+}
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  desc: string;
+  isError?: boolean;
+}
+
+const INITIAL_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-0417',
+    title: 'RFI-2026-0417 Approved',
+    desc: 'Resident Engineer cleared WMM Layer.',
+  },
+  {
+    id: 'notif-0416',
+    title: 'RFI-2026-0416 Rejected',
+    desc: 'Field density below 98% MDD threshold.',
+    isError: true,
+  },
+];
+
+const READ_NOTIFS_KEY = 'siteinspect_read_notifications';
+
+function loadReadNotificationIds(): string[] {
+  try {
+    const raw = localStorage.getItem(READ_NOTIFS_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function BrandMark({ className = 'w-5 h-5' }: { className?: string }) {
@@ -30,11 +63,29 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
+  const [readIds, setReadIds] = useState<string[]>(loadReadNotificationIds);
+
+  const unreadNotifications = INITIAL_NOTIFICATIONS.filter((n) => !readIds.includes(n.id));
+
+  const markNotificationsRead = (ids: string[]) => {
+    const next = Array.from(new Set([...readIds, ...ids]));
+    setReadIds(next);
+    try {
+      localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    navigate('/login');
+  };
 
   return (
     <div className="min-h-screen flex bg-surface">
-      {/* Left Sidebar Navigation */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 min-h-screen bg-primary text-on-primary justify-between p-6">
+      {/* Left Sidebar Navigation — sticky to viewport height so Logout is always visible */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 lg:sticky lg:top-0 lg:h-screen bg-primary text-on-primary justify-between p-6">
         <div className="flex flex-col gap-8">
           {/* Brand Logo */}
           <Link to="/dashboard" className="flex items-center gap-3 px-2 pt-1">
@@ -78,7 +129,7 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
         <div className="pt-4 border-t border-on-primary/15">
           <button
             type="button"
-            onClick={() => navigate('/login')}
+            onClick={handleLogout}
             className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded text-primary-90 hover:bg-primary-20 hover:text-on-primary transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-xl" aria-hidden="true">
@@ -135,8 +186,8 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
             </div>
             <button
               type="button"
-              onClick={() => navigate('/login')}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded text-primary-90 hover:bg-primary-20 hover:text-on-primary"
+              onClick={handleLogout}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded text-primary-90 hover:bg-primary-20 hover:text-on-primary cursor-pointer"
             >
               <span className="material-symbols-outlined text-xl">logout</span>
               <span className="text-[13px] font-medium">Logout</span>
@@ -169,12 +220,6 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
           </div>
 
           <div className="flex items-center gap-4">
-            {/* Online Status Indicator */}
-            <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-success-container">
-              <span className="w-2 h-2 rounded-full bg-success" aria-hidden="true" />
-              <span className="text-[12px] font-medium text-on-success-container">Online</span>
-            </div>
-
             {/* Notification Bell */}
             <div className="relative">
               <button
@@ -186,7 +231,9 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
                 <span className="material-symbols-outlined text-xl" aria-hidden="true">
                   notifications
                 </span>
-                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-action" />
+                {unreadNotifications.length > 0 && (
+                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-action" />
+                )}
               </button>
 
               {showNotifs && (
@@ -195,28 +242,52 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
                     <span className="text-[14px] font-semibold text-on-surface">
                       Notifications
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowNotifs(false)}
-                      className="text-[12px] text-action hover:underline cursor-pointer"
-                    >
-                      Close
-                    </button>
-                  </div>
-                  <div className="divide-y divide-outline-variant text-[13px]">
-                    <div className="py-2.5">
-                      <p className="font-semibold text-on-surface">RFI-2026-0417 Approved</p>
-                      <p className="text-on-surface-variant text-[12px]">
-                        Resident Engineer cleared WMM Layer.
-                      </p>
+                    <div className="flex items-center gap-3">
+                      {unreadNotifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            markNotificationsRead(unreadNotifications.map((n) => n.id))
+                          }
+                          className="text-[12px] text-action hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowNotifs(false)}
+                        className="text-[12px] text-on-surface-variant hover:underline cursor-pointer"
+                      >
+                        Close
+                      </button>
                     </div>
-                    <div className="py-2.5">
-                      <p className="font-semibold text-error">RFI-2026-0416 Rejected</p>
-                      <p className="text-on-surface-variant text-[12px]">
-                        Field density below 98% MDD threshold.
-                      </p>
-                    </div>
                   </div>
+                  {unreadNotifications.length === 0 ? (
+                    <p className="py-5 text-center text-[13px] text-on-surface-variant">
+                      No unread notifications.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-outline-variant text-[13px]">
+                      {unreadNotifications.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => markNotificationsRead([item.id])}
+                          className="w-full text-left py-2.5 hover:bg-surface px-1 rounded transition-colors cursor-pointer"
+                        >
+                          <p
+                            className={`font-semibold ${
+                              item.isError ? 'text-error' : 'text-on-surface'
+                            }`}
+                          >
+                            {item.title}
+                          </p>
+                          <p className="text-on-surface-variant text-[12px]">{item.desc}</p>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

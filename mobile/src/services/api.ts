@@ -151,6 +151,20 @@ export async function savePushTokenToBackend(pushToken: string): Promise<void> {
   });
 }
 
+export async function updateMobileProfileOnBackend(payload: {
+  phone?: string;
+}): Promise<Record<string, unknown> | null> {
+  const data = await mobileFetch<{ user?: Record<string, unknown> }>('/auth/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+  if (data.user) {
+    await AsyncStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(data.user));
+    return data.user;
+  }
+  return null;
+}
+
 export async function syncSingleInspection(item: OfflineSyncInspectionPayload): Promise<{
   clientInspectionId: string;
   deduplicated: boolean;

@@ -4,6 +4,7 @@ import * as Network from 'expo-network';
 import {
   appendSyncHistory,
   cleanupSyncedPhotos,
+  loadPreferences,
   loadSyncQueue,
   saveSyncQueue,
   type OfflineSyncInspectionPayload,
@@ -25,10 +26,18 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
       return BackgroundFetch.BackgroundFetchResult.NoData;
     }
 
+    const prefs = await loadPreferences();
+    if (!prefs.autoSync) {
+      return BackgroundFetch.BackgroundFetchResult.NoData;
+    }
+
     const token = await loadMobileAuthToken();
     const net = await Network.getNetworkStateAsync();
     const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
     if (!token || !connected) {
+      return BackgroundFetch.BackgroundFetchResult.NoData;
+    }
+    if (prefs.wifiOnly && net.type !== Network.NetworkStateType.WIFI) {
       return BackgroundFetch.BackgroundFetchResult.NoData;
     }
 
@@ -68,7 +77,7 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
   }
 });
 
-export async function registerBackgroundSyncTask(): Promise<void> {
+export async function registerBackgroundSyncTask(intervalMinutes = 15): Promise<void> {
   try {
     const status = await BackgroundFetch.getStatusAsync();
     if (
@@ -78,14 +87,11 @@ export async function registerBackgroundSyncTask(): Promise<void> {
       return;
     }
 
-    const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_SYNC_TASK);
-    if (!isRegistered) {
-      await BackgroundFetch.registerTaskAsync(BACKGROUND_SYNC_TASK, {
-        minimumInterval: 15 * 60, // 15 minutes
-        stopOnTerminate: false, // Continue via Android WorkManager after force-close
-        startOnBoot: true, // Resume after phone restart
-      });
-    }
+    await BackgroundFetch.registerTaskAsync(BACKGROUND_SYNC_TASK, {
+      minimumInterval: Math.max(15, intervalMinutes) * 60,
+      stopOnTerminate: false, // Continue via Android WorkManager after force-close
+      startOnBoot: true, // Resume after phone restart
+    });
   } catch {
     // Graceful no-op in Expo Go / unsupported web targets
   }

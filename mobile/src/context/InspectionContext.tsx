@@ -2,18 +2,27 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Network from 'expo-network';
+import * as Notifications from 'expo-notifications';
 import { MOCK_RFIS, type RFIItem } from '../data/mockData';
 import {
+  DEFAULT_PREFERENCES,
   STORAGE_KEYS,
   appendSyncHistory,
   cleanupSyncedPhotos,
   enqueueOfflineInspection,
+  getDetailedStorageUsage,
   getStorageHealth,
   loadCachedRFIs,
+  loadCachedUserProfile,
+  loadPreferences,
   loadSyncHistory,
   loadSyncQueue,
   saveCachedRFIs,
+  savePreferences,
   saveSyncQueue,
+  type AppPreferences,
+  type CachedUserProfile,
+  type DetailedStorageInfo,
   type OfflineSyncInspectionPayload,
   type SyncHistoryEntry,
 } from '../services/offlineStore';
@@ -24,6 +33,7 @@ import {
   loginEngineer,
   setMobileAuthToken,
   syncSingleInspection,
+  updateMobileProfileOnBackend,
 } from '../services/api';
 import { registerBackgroundSyncTask } from '../services/backgroundSync';
 import { registerPushTokenWithBackend } from '../services/notifications';
@@ -32,10 +42,15 @@ interface InspectionContextValue {
   rfis: RFIItem[];
   syncQueue: OfflineSyncInspectionPayload[];
   syncHistory: SyncHistoryEntry[];
+  userProfile: CachedUserProfile | null;
+  preferences: AppPreferences;
   isOnline: boolean;
   isSyncing: boolean;
-  storageInfo: { availableGb: number; totalGb: number; lowStorageWarning: boolean };
+  storageInfo: DetailedStorageInfo;
   refreshRFIs: () => Promise<void>;
+  refreshStorageInfo: () => Promise<void>;
+  updatePreferences: (patch: Partial<AppPreferences>) => Promise<void>;
+  updateUserPhone: (phone: string) => Promise<void>;
   saveInspectionOffline: (payload: OfflineSyncInspectionPayload) => Promise<void>;
   syncAllPending: () => Promise<{
     syncedCount: number;
@@ -52,14 +67,46 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
   const [rfis, setRfis] = useState<RFIItem[]>(MOCK_RFIS);
   const [syncQueue, setSyncQueue] = useState<OfflineSyncInspectionPayload[]>([]);
   const [syncHistory, setSyncHistory] = useState<SyncHistoryEntry[]>([]);
+  const [userProfile, setUserProfile] = useState<CachedUserProfile | null>(null);
+  const [preferences, setPreferences] = useState<AppPreferences>(DEFAULT_PREFERENCES);
   const [isOnline, setIsOnline] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [storageInfo] = useState(() => getStorageHealth());
+  const [storageInfo, setStorageInfo] = useState<DetailedStorageInfo>(() => ({
+    ...getStorageHealth(),
+    cacheBytes: 0,
+    mediaBytes: 0,
+    mediaFileCount: 0,
+  }));
+  const prefsRef = useRef<AppPreferences>(DEFAULT_PREFERENCES);
   const syncPromiseRef = useRef<Promise<{
     syncedCount: number;
     conflictMessage?: string;
     errorMessage?: string;
   }> | null>(null);
+
+  const refreshStorageInfo = useCallback(async () => {
+    const detailed = await getDetailedStorageUsage();
+    setStorageInfo(detailed);
+  }, []);
+
+  const updatePreferences = useCallback(async (patch: Partial<AppPreferences>) => {
+    const next = { ...prefsRef.current, ...patch };
+    prefsRef.current = next;
+    setPreferences(next);
+    await savePreferences(next);
+    if (patch.syncIntervalMinutes !== undefined) {
+      await registerBackgroundSyncTask(patch.syncIntervalMinutes);
+    }
+  }, []);
+
+  const updateUserPhone = useCallback(async (phone: string) => {
+    const updated = await updateMobileProfileOnBackend({ phone });
+    if (updated) {
+      setUserProfile(updated as CachedUserProfile);
+    } else {
+      setUserProfile((prev) => ({ ...(prev ?? {}), phone }));
+    }
+  }, []);
 
   const refreshRFIs = useCallback(async () => {
     try {
@@ -124,6 +171,17 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
           const nextHist = await appendSyncHistory(entry);
           setSyncHistory(nextHist);
           await refreshRFIs();
+          await refreshStorageInfo();
+
+          if (conflictMessage && prefsRef.current.conflictNotifications) {
+            Notifications.scheduleNotificationAsync({
+              content: {
+                title: 'Sync Conflict Resolved',
+                body: conflictMessage,
+              },
+              trigger: null,
+            }).catch(() => {});
+          }
         }
       } finally {
         setIsSyncing(false);
@@ -135,57 +193,85 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
 
     syncPromiseRef.current = runner();
     return syncPromiseRef.current;
-  }, [refreshRFIs]);
+  }, [refreshRFIs, refreshStorageInfo]);
+
+  const shouldAutoSyncForNetwork = useCallback((net: Network.NetworkState) => {
+    if (!prefsRef.current.autoSync) return false;
+    const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
+    if (!connected) return false;
+    if (prefsRef.current.wifiOnly && net.type !== Network.NetworkStateType.WIFI) {
+      return false;
+    }
+    return true;
+  }, []);
 
   // Hydrate persisted offline state on app launch (survives force-close & restart)
   useEffect(() => {
     (async () => {
-      const [cached, queue, history] = await Promise.all([
+      const [cached, queue, history, prefs, cachedUser, detailedStorage] = await Promise.all([
         loadCachedRFIs(),
         loadSyncQueue(),
         loadSyncHistory(),
+        loadPreferences(),
+        loadCachedUserProfile(),
+        getDetailedStorageUsage(),
       ]);
       if (cached && cached.length > 0) setRfis(cached);
       setSyncQueue(queue);
       setSyncHistory(history);
+      prefsRef.current = prefs;
+      setPreferences(prefs);
+      setUserProfile(cachedUser);
+      setStorageInfo(detailedStorage);
 
       const net = await Network.getNetworkStateAsync();
       const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
       setIsOnline(connected);
-      await registerBackgroundSyncTask();
+      await registerBackgroundSyncTask(prefs.syncIntervalMinutes);
       if (connected) {
         await refreshRFIs();
         await registerPushTokenWithBackend();
-        if (queue.length > 0) {
+        if (queue.length > 0 && shouldAutoSyncForNetwork(net)) {
           await syncAllPending();
         }
       }
+      await refreshStorageInfo();
     })();
-  }, [refreshRFIs, syncAllPending]);
+  }, [refreshRFIs, syncAllPending, shouldAutoSyncForNetwork, refreshStorageInfo]);
 
-  // Auto-sync whenever connectivity returns
+  // Auto-sync whenever connectivity returns (respecting Auto Sync & Wi-Fi Only settings)
   useEffect(() => {
     const sub = Network.addNetworkStateListener((state) => {
       const connected = Boolean(state.isConnected && state.isInternetReachable !== false);
       setIsOnline(connected);
       if (connected) {
-        syncAllPending().catch(() => {});
         refreshRFIs().catch(() => {});
+        if (shouldAutoSyncForNetwork(state)) {
+          syncAllPending().catch(() => {});
+        }
       }
     });
     return () => sub.remove();
-  }, [syncAllPending, refreshRFIs]);
+  }, [syncAllPending, refreshRFIs, shouldAutoSyncForNetwork]);
 
   // Refresh assigned RFIs and retry pending sync when app returns to foreground
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && isOnline) {
-        refreshRFIs().catch(() => {});
-        syncAllPending().catch(() => {});
+    const sub = AppState.addEventListener('change', async (nextState) => {
+      if (nextState === 'active') {
+        await refreshStorageInfo();
+        const net = await Network.getNetworkStateAsync();
+        const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
+        setIsOnline(connected);
+        if (connected) {
+          refreshRFIs().catch(() => {});
+          if (shouldAutoSyncForNetwork(net)) {
+            syncAllPending().catch(() => {});
+          }
+        }
       }
     });
     return () => sub.remove();
-  }, [isOnline, refreshRFIs, syncAllPending]);
+  }, [refreshRFIs, syncAllPending, shouldAutoSyncForNetwork, refreshStorageInfo]);
 
   const saveInspectionOffline = useCallback(
     async (payload: OfflineSyncInspectionPayload) => {
@@ -194,25 +280,29 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       setRfis((prev) =>
         prev.map((r) => (r.id === payload.rfiCode ? { ...r, status: payload.decision } : r))
       );
+      await refreshStorageInfo();
       try {
         const net = await Network.getNetworkStateAsync();
-        const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
-        if (connected) {
+        if (shouldAutoSyncForNetwork(net)) {
           void syncAllPending();
         }
       } catch {
         // Keep in persistent offline queue
       }
     },
-    [syncAllPending]
+    [syncAllPending, shouldAutoSyncForNetwork, refreshStorageInfo]
   );
 
   const signIn = useCallback(
     async (email: string, password: string) => {
       try {
-        await loginEngineer(email, password);
+        const loginData = await loginEngineer(email, password);
+        if (loginData.user) {
+          setUserProfile(loginData.user as CachedUserProfile);
+        }
         await registerPushTokenWithBackend();
         await refreshRFIs();
+        await refreshStorageInfo();
       } catch (err) {
         // Server explicitly rejected credentials or request (e.g. 401 Invalid email or password)
         if (err instanceof ApiHttpError) {
@@ -220,19 +310,17 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
         }
 
         // Network unreachable: only allow offline resume if same user already signed in earlier on device
-        const cachedUserJson = await AsyncStorage.getItem(STORAGE_KEYS.AUTH_USER);
-        if (cachedUserJson) {
-          const cachedUser = JSON.parse(cachedUserJson) as { email?: string };
-          if (cachedUser.email?.toLowerCase() === email.trim().toLowerCase()) {
-            return;
-          }
+        const cachedUser = await loadCachedUserProfile();
+        if (cachedUser?.email?.toLowerCase() === email.trim().toLowerCase()) {
+          setUserProfile(cachedUser);
+          return;
         }
         throw new Error(
           'Unable to reach server. Check network connectivity or ensure your backend is running.'
         );
       }
     },
-    [refreshRFIs]
+    [refreshRFIs, refreshStorageInfo]
   );
 
   const signOut = useCallback(async () => {
@@ -245,10 +333,15 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
         rfis,
         syncQueue,
         syncHistory,
+        userProfile,
+        preferences,
         isOnline,
         isSyncing,
         storageInfo,
         refreshRFIs,
+        refreshStorageInfo,
+        updatePreferences,
+        updateUserPhone,
         saveInspectionOffline,
         syncAllPending,
         signIn,

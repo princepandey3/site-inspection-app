@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,17 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Modal,
+  TextInput,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { CompositeScreenProps } from '@react-navigation/native';
+import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as LocalAuthentication from 'expo-local-authentication';
+import Constants from 'expo-constants';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { spacing } from '../theme/theme';
 import { USER_PROFILE } from '../data/mockData';
@@ -23,12 +28,122 @@ type Props = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+
 export default function ProfileScreen({ navigation }: Props) {
-  const { storageInfo, syncQueue, syncHistory, signOut } = useInspectionStore();
-  const [autoSync, setAutoSync] = useState(true);
-  const [wifiOnly, setWifiOnly] = useState(true);
-  const [biometrics, setBiometrics] = useState(true);
-  const [conflictNotifs, setConflictNotifs] = useState(true);
+  const {
+    rfis,
+    userProfile,
+    preferences,
+    isOnline,
+    storageInfo,
+    syncQueue,
+    syncHistory,
+    updatePreferences,
+    updateUserPhone,
+    refreshStorageInfo,
+    refreshRFIs,
+    signOut,
+  } = useInspectionStore();
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [phoneInput, setPhoneInput] = useState(userProfile?.phone ?? '+91 98200 11223');
+  const [savingPhone, setSavingPhone] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshStorageInfo();
+    }, [refreshStorageInfo])
+  );
+
+  const displayName = userProfile?.name || USER_PROFILE.name;
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+  const engineerCode = userProfile?.code || 'ENG-1024';
+  const emailDisplay = userProfile?.email || 'rahul.sharma@rowdic.com';
+
+  const queuedPhotosCount = syncQueue.reduce((sum, q) => sum + q.photos.length, 0);
+  const totalDiskBytes = Math.max(1, storageInfo.totalGb * 1024 ** 3);
+  const availableBytes = Math.max(0, storageInfo.availableGb * 1024 ** 3);
+  const usedOtherBytes = Math.max(
+    0,
+    totalDiskBytes - availableBytes - storageInfo.cacheBytes - storageInfo.mediaBytes
+  );
+  const cachePct = Math.max(
+    storageInfo.cacheBytes > 0 ? 1 : 0,
+    Math.min(20, (storageInfo.cacheBytes / totalDiskBytes) * 100)
+  );
+  const mediaPct = Math.max(
+    storageInfo.mediaBytes > 0 ? 1 : 0,
+    Math.min(25, (storageInfo.mediaBytes / totalDiskBytes) * 100)
+  );
+  const osOtherPct = Math.max(0, Math.min(90, (usedOtherBytes / totalDiskBytes) * 100));
+
+  const handleToggleBiometric = async (enabled: boolean) => {
+    if (!enabled) {
+      await updatePreferences({ biometricLock: false });
+      return;
+    }
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!hasHardware || !enrolled) {
+        Alert.alert(
+          'Biometrics Unavailable',
+          'No fingerprint or face unlock is enrolled on this device.'
+        );
+        return;
+      }
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Verify fingerprint to enable biometric unlock',
+      });
+      if (res.success) {
+        await updatePreferences({ biometricLock: true });
+      }
+    } catch {
+      Alert.alert('Biometric Error', 'Could not enable biometric terminal unlock.');
+    }
+  };
+
+  const handleCycleInterval = async () => {
+    const order: Array<15 | 30 | 60> = [15, 30, 60];
+    const nextIdx = (order.indexOf(preferences.syncIntervalMinutes) + 1) % order.length;
+    const nextVal = order[nextIdx];
+    await updatePreferences({ syncIntervalMinutes: nextVal });
+    Alert.alert('Background Interval Updated', `Background queue sync set to every ${nextVal} minutes.`);
+  };
+
+  const handleCycleGnss = async () => {
+    const order: Array<5 | 10 | 25> = [5, 10, 25];
+    const nextIdx = (order.indexOf(preferences.gnssThresholdMeters) + 1) % order.length;
+    const nextVal = order[nextIdx];
+    await updatePreferences({ gnssThresholdMeters: nextVal });
+  };
+
+  const handleSavePhone = async () => {
+    setSavingPhone(true);
+    try {
+      await updateUserPhone(phoneInput.trim());
+      setEditModalOpen(false);
+      Alert.alert('Profile Updated', 'Contact number saved.');
+    } catch (err) {
+      Alert.alert('Update Failed', (err as Error).message || 'Could not update profile.');
+    } finally {
+      setSavingPhone(false);
+    }
+  };
+
+  const appVersion = Constants.expoConfig?.version || '1.0.0';
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -39,15 +154,20 @@ export default function ProfileScreen({ navigation }: Props) {
             <View style={styles.profileLeft}>
               <View style={styles.avatarWrap}>
                 <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{USER_PROFILE.initials}</Text>
+                  <Text style={styles.avatarText}>{initials}</Text>
                 </View>
-                <View style={styles.onlineBadgeDot} />
+                <View
+                  style={[
+                    styles.onlineBadgeDot,
+                    { backgroundColor: isOnline ? '#009668' : '#ba1a1a' },
+                  ]}
+                />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{USER_PROFILE.name}</Text>
+                <Text style={styles.name}>{displayName}</Text>
                 <View style={styles.roleMetaRow}>
                   <View style={styles.engBadge}>
-                    <Text style={styles.engBadgeText}>ENG-1024</Text>
+                    <Text style={styles.engBadgeText}>{engineerCode}</Text>
                   </View>
                   <Text style={styles.roleText} numberOfLines={1}>
                     Site QA / Site Engineer
@@ -58,7 +178,10 @@ export default function ProfileScreen({ navigation }: Props) {
 
             <TouchableOpacity
               style={styles.editBtn}
-              onPress={() => Alert.alert('Edit Profile', 'Profile editing is managed by admin.')}
+              onPress={() => {
+                setPhoneInput(userProfile?.phone ?? '');
+                setEditModalOpen(true);
+              }}
             >
               <MaterialIcons name="edit" size={16} color="#0b1c30" />
               <Text style={styles.editBtnText}>EDIT</Text>
@@ -68,7 +191,7 @@ export default function ProfileScreen({ navigation }: Props) {
           <View style={styles.emailBar}>
             <MaterialIcons name="mail" size={18} color="#45464d" />
             <Text style={styles.emailText} numberOfLines={1}>
-              rahul.sharma@nhai-infra.gov.in
+              {emailDisplay}
             </Text>
           </View>
         </View>
@@ -107,19 +230,19 @@ export default function ProfileScreen({ navigation }: Props) {
 
             {/* Segmented Bar */}
             <View style={styles.barTrack}>
-              <View style={{ width: '18%', backgroundColor: '#000000', height: '100%' }} />
-              <View style={{ width: '14%', backgroundColor: '#fea619', height: '100%' }} />
-              <View style={{ width: '35%', backgroundColor: '#cbdbf5', height: '100%' }} />
+              <View style={{ width: `${cachePct}%`, backgroundColor: '#000000', height: '100%' }} />
+              <View style={{ width: `${mediaPct}%`, backgroundColor: '#fea619', height: '100%' }} />
+              <View style={{ width: `${osOtherPct}%`, backgroundColor: '#cbdbf5', height: '100%' }} />
             </View>
 
             <View style={styles.storageGrid}>
               <View style={styles.storageBox}>
                 <View style={styles.legendRow}>
                   <View style={[styles.legendSwatch, { backgroundColor: '#000000' }]} />
-                  <Text style={styles.legendLabel}>App SQLite DB</Text>
+                  <Text style={styles.legendLabel}>Offline Cache DB</Text>
                 </View>
-                <Text style={styles.storageSize}>1.2 GB</Text>
-                <Text style={styles.storageSub}>Inspection Schema v14</Text>
+                <Text style={styles.storageSize}>{formatBytes(storageInfo.cacheBytes)}</Text>
+                <Text style={styles.storageSub}>{rfis.length} cached RFIs</Text>
               </View>
 
               <View style={styles.storageBox}>
@@ -127,15 +250,30 @@ export default function ProfileScreen({ navigation }: Props) {
                   <View style={[styles.legendSwatch, { backgroundColor: '#fea619' }]} />
                   <Text style={styles.legendLabel}>Media Storage</Text>
                 </View>
-                <Text style={styles.storageSize}>840 MB</Text>
-                <Text style={styles.storageSub}>142 photos queued</Text>
+                <Text style={styles.storageSize}>{formatBytes(storageInfo.mediaBytes)}</Text>
+                <Text style={styles.storageSub}>
+                  {storageInfo.mediaFileCount} on disk · {queuedPhotosCount} queued
+                </Text>
               </View>
             </View>
 
             <View style={styles.storageFooter}>
               <View style={styles.rowGapXs}>
-                <MaterialIcons name="shield" size={18} color="#009668" />
-                <Text style={styles.safeText}>Safe for extended field logging</Text>
+                <MaterialIcons
+                  name={storageInfo.lowStorageWarning ? 'warning' : 'shield'}
+                  size={18}
+                  color={storageInfo.lowStorageWarning ? '#ba1a1a' : '#009668'}
+                />
+                <Text
+                  style={[
+                    styles.safeText,
+                    storageInfo.lowStorageWarning ? { color: '#ba1a1a' } : undefined,
+                  ]}
+                >
+                  {storageInfo.lowStorageWarning
+                    ? 'Low free space (<250 MB) — sync now'
+                    : 'Safe for extended field logging'}
+                </Text>
               </View>
               <TouchableOpacity
                 style={styles.manageBtn}
@@ -155,7 +293,12 @@ export default function ProfileScreen({ navigation }: Props) {
               <MaterialIcons name="sync" size={20} color="#000000" />
               <Text style={styles.sectionTitle}>Sync Preferences</Text>
             </View>
-            <TouchableOpacity onPress={() => Alert.alert('Sync', 'Sync preferences refreshed.')}>
+            <TouchableOpacity
+              onPress={async () => {
+                await Promise.all([refreshStorageInfo(), refreshRFIs()]);
+                Alert.alert('Refreshed', 'Storage capacity, local media usage, and sync state updated.');
+              }}
+            >
               <MaterialIcons name="refresh" size={18} color="#000000" />
             </TouchableOpacity>
           </View>
@@ -169,8 +312,8 @@ export default function ProfileScreen({ navigation }: Props) {
                 </Text>
               </View>
               <Switch
-                value={autoSync}
-                onValueChange={setAutoSync}
+                value={preferences.autoSync}
+                onValueChange={(v) => updatePreferences({ autoSync: v })}
                 trackColor={{ false: '#dce9ff', true: '#131b2e' }}
               />
             </View>
@@ -181,27 +324,29 @@ export default function ProfileScreen({ navigation }: Props) {
               <View style={styles.settingTextCol}>
                 <Text style={styles.settingTitle}>Wi-Fi Only Media Upload</Text>
                 <Text style={styles.settingSub}>
-                  Defer high-res specimen photos to base station WLAN
+                  Defer auto-uploads until Wi-Fi is connected
                 </Text>
               </View>
               <Switch
-                value={wifiOnly}
-                onValueChange={setWifiOnly}
+                value={preferences.wifiOnly}
+                onValueChange={(v) => updatePreferences({ wifiOnly: v })}
                 trackColor={{ false: '#dce9ff', true: '#131b2e' }}
               />
             </View>
 
             <View style={styles.divider} />
 
-            <View style={styles.settingRow}>
+            <TouchableOpacity style={styles.settingRow} onPress={handleCycleInterval}>
               <View style={styles.settingTextCol}>
                 <Text style={styles.settingTitle}>Background Interval</Text>
-                <Text style={styles.settingSub}>Scheduled queue daemon</Text>
+                <Text style={styles.settingSub}>Tap to change WorkManager interval</Text>
               </View>
               <View style={styles.intervalBadge}>
-                <Text style={styles.intervalText}>EVERY 15 MIN</Text>
+                <Text style={styles.intervalText}>
+                  EVERY {preferences.syncIntervalMinutes} MIN
+                </Text>
               </View>
-            </View>
+            </TouchableOpacity>
 
             <View style={styles.divider} />
 
@@ -228,12 +373,12 @@ export default function ProfileScreen({ navigation }: Props) {
                 <MaterialIcons name="fingerprint" size={22} color="#45464d" />
                 <View style={styles.settingTextCol}>
                   <Text style={styles.settingTitle}>Biometric Terminal Unlock</Text>
-                  <Text style={styles.settingSub}>Quick gloved fingerprint authentication</Text>
+                  <Text style={styles.settingSub}>Fingerprint / Face ID sign-in protection</Text>
                 </View>
               </View>
               <Switch
-                value={biometrics}
-                onValueChange={setBiometrics}
+                value={preferences.biometricLock}
+                onValueChange={handleToggleBiometric}
                 trackColor={{ false: '#dce9ff', true: '#131b2e' }}
               />
             </View>
@@ -245,31 +390,31 @@ export default function ProfileScreen({ navigation }: Props) {
                 <MaterialIcons name="notifications-active" size={22} color="#45464d" />
                 <View style={styles.settingTextCol}>
                   <Text style={styles.settingTitle}>Field Conflict Notifications</Text>
-                  <Text style={styles.settingSub}>Urgent RFI rejections &amp; test flags</Text>
+                  <Text style={styles.settingSub}>Alert when Rejection-wins conflict occurs</Text>
                 </View>
               </View>
               <Switch
-                value={conflictNotifs}
-                onValueChange={setConflictNotifs}
+                value={preferences.conflictNotifications}
+                onValueChange={(v) => updatePreferences({ conflictNotifications: v })}
                 trackColor={{ false: '#dce9ff', true: '#131b2e' }}
               />
             </View>
 
             <View style={styles.divider} />
 
-            <View style={styles.settingRow}>
+            <TouchableOpacity style={styles.settingRow} onPress={handleCycleGnss}>
               <View style={styles.iconSettingLeft}>
                 <MaterialIcons name="my-location" size={22} color="#45464d" />
                 <View style={styles.settingTextCol}>
                   <Text style={styles.settingTitle}>GNSS Accuracy Threshold</Text>
-                  <Text style={styles.settingSub}>RTK Satellite Lock enabled</Text>
+                  <Text style={styles.settingSub}>Tap to adjust · 200 m RFI boundary active</Text>
                 </View>
               </View>
               <View style={styles.gnssPill}>
-                <Text style={styles.gnssText}>±0.4m</Text>
+                <Text style={styles.gnssText}>±{preferences.gnssThresholdMeters}m</Text>
                 <MaterialIcons name="check-circle" size={15} color="#009668" />
               </View>
-            </View>
+            </TouchableOpacity>
 
             <View style={styles.divider} />
 
@@ -278,10 +423,12 @@ export default function ProfileScreen({ navigation }: Props) {
                 <MaterialIcons name="info" size={22} color="#45464d" />
                 <View style={styles.settingTextCol}>
                   <Text style={styles.settingTitle}>Build Specifications</Text>
-                  <Text style={styles.settingSub}>SiteInspect / Rowdic Core Engine</Text>
+                  <Text style={styles.settingSub}>
+                    SiteInspect {Platform.OS.toUpperCase()} • AsyncStorage + Disk Media
+                  </Text>
                 </View>
               </View>
-              <Text style={styles.buildVer}>v1.0.0 (B-412)</Text>
+              <Text style={styles.buildVer}>v{appVersion}</Text>
             </View>
           </View>
         </View>
@@ -321,6 +468,72 @@ export default function ProfileScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={editModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditModalOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(11, 28, 48, 0.55)',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: 14,
+              padding: 20,
+              gap: 14,
+            }}
+          >
+            <Text style={{ fontSize: 17, fontWeight: '700', color: '#0b1c30' }}>
+              Edit Contact Number
+            </Text>
+            <TextInput
+              value={phoneInput}
+              onChangeText={setPhoneInput}
+              placeholder="+91 98200 11223"
+              keyboardType="phone-pad"
+              style={{
+                borderWidth: 1,
+                borderColor: '#cbd5e1',
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                color: '#0b1c30',
+              }}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => setEditModalOpen(false)}
+                style={{ paddingHorizontal: 14, paddingVertical: 10 }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '600', color: '#45464d' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={savingPhone}
+                onPress={handleSavePhone}
+                style={{
+                  backgroundColor: '#0b1c30',
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#ffffff' }}>
+                  {savingPhone ? 'Saving...' : 'Save'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

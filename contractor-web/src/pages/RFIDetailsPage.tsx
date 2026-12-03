@@ -415,6 +415,19 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                     </p>
                   </div>
 
+                  {latestInspection?.gps?.outOfBoundsFlag && (
+                    <div className="bg-warning-container border border-warning/30 rounded-lg p-3.5 flex flex-col gap-1">
+                      <span className="text-[12px] font-semibold text-on-warning-container">
+                        GPS Out-of-Range Flag ({latestInspection.gps.distanceFromTargetMeters} m &gt; 200 m)
+                      </span>
+                      {latestInspection.gps.deviationReason && (
+                        <p className="text-[13px] text-on-warning-container">
+                          Reason: {latestInspection.gps.deviationReason}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {latestInspection?.photos && latestInspection.photos.length > 0 && (
                     <div className="flex flex-col gap-2">
                       <span className="text-[12px] font-medium text-on-surface-variant">
@@ -482,6 +495,19 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                         'Field dry density test failed between CH 2+300 and CH 2+450 (95.8% MDD vs. 97.0% required). Re-compact and submit updated density test sheet.'}
                     </p>
                   </div>
+
+                  {latestInspection?.gps?.outOfBoundsFlag && (
+                    <div className="bg-warning-container border border-warning/30 rounded-lg p-3.5 flex flex-col gap-1">
+                      <span className="text-[12px] font-semibold text-on-warning-container">
+                        GPS Out-of-Range Flag ({latestInspection.gps.distanceFromTargetMeters} m &gt; 200 m)
+                      </span>
+                      {latestInspection.gps.deviationReason && (
+                        <p className="text-[13px] text-on-warning-container">
+                          Reason: {latestInspection.gps.deviationReason}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="flex flex-col gap-1">
                     <span className="text-[12px] font-medium text-on-surface-variant">

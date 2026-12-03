@@ -48,6 +48,9 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
     'Completed 250 mm compacted Wet Mix Macadam (WMM) layer along LHS carriageway from CH 2+000 to CH 2+500. Field moisture content and density checks completed prior to RFI.'
   );
   const [remarks, setRemarks] = useState('');
+  const [targetLat, setTargetLat] = useState('28.6139');
+  const [targetLng, setTargetLng] = useState('77.2090');
+  const [gpsLoading, setGpsLoading] = useState(false);
 
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
 
@@ -134,6 +137,8 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           description: workDescription,
           remarks,
           status: 'Submitted',
+          targetLat: parseFloat(targetLat) || 28.6139,
+          targetLng: parseFloat(targetLng) || 77.209,
         });
         await uploadAttachedFiles(created.id);
       } catch {
@@ -160,6 +165,8 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           description: workDescription,
           remarks,
           status: 'Draft',
+          targetLat: parseFloat(targetLat) || 28.6139,
+          targetLng: parseFloat(targetLng) || 77.209,
         });
         await uploadAttachedFiles(created.id);
       } catch {
@@ -354,6 +361,73 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
                 <span className="text-[14px] font-semibold text-primary tabular-nums">
                   {lengthMetres !== null ? `${lengthMetres} metres` : 'Invalid range'}
                 </span>
+              </div>
+            </div>
+
+            <div className="border-t border-outline-variant pt-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[13px] font-medium text-on-surface">
+                    Target Site GPS Coordinates
+                  </span>
+                  <p className="text-[12px] text-on-surface-variant">
+                    Used to verify the inspecting engineer is within 200 m of the site.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={gpsLoading}
+                  onClick={() => {
+                    if (!navigator.geolocation) {
+                      setFormError('Geolocation is not supported by your browser.');
+                      return;
+                    }
+                    setGpsLoading(true);
+                    navigator.geolocation.getCurrentPosition(
+                      (pos) => {
+                        setTargetLat(pos.coords.latitude.toFixed(6));
+                        setTargetLng(pos.coords.longitude.toFixed(6));
+                        setGpsLoading(false);
+                      },
+                      () => {
+                        setFormError('Unable to read browser location. Enter coordinates manually.');
+                        setGpsLoading(false);
+                      },
+                      { enableHighAccuracy: true, timeout: 8000 }
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] font-medium text-action hover:bg-surface-container-low cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-base">my_location</span>
+                  <span>{gpsLoading ? 'Locating...' : 'Use Current Location'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-medium text-on-surface-variant">
+                    Target Latitude
+                  </span>
+                  <input
+                    type="number"
+                    step="any"
+                    value={targetLat}
+                    onChange={(e) => setTargetLat(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[14px] text-on-surface tabular-nums focus:border-action focus:outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-medium text-on-surface-variant">
+                    Target Longitude
+                  </span>
+                  <input
+                    type="number"
+                    step="any"
+                    value={targetLng}
+                    onChange={(e) => setTargetLng(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[14px] text-on-surface tabular-nums focus:border-action focus:outline-none"
+                  />
+                </label>
               </div>
             </div>
           </section>

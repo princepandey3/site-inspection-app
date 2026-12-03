@@ -91,6 +91,8 @@ export async function createRFIOnBackend(payload: {
   description: string;
   remarks?: string;
   status: 'Draft' | 'Submitted';
+  targetLat?: number;
+  targetLng?: number;
 }): Promise<ContractorRFI> {
   const data = await apiFetch<{ rfi: Record<string, unknown> }>('/rfis', {
     method: 'POST',
@@ -123,8 +125,14 @@ export interface BackendInspectionSummary {
   deviceCapturedAt?: string;
   clockSuspiciousFlag?: boolean;
   lateSyncFlag?: boolean;
-  gpsOutOfRangeFlag?: boolean;
-  gpsDistanceMeters?: number;
+  gps?: {
+    lat: number;
+    lng: number;
+    accuracyMeters?: number;
+    distanceFromTargetMeters: number;
+    outOfBoundsFlag: boolean;
+    deviationReason?: string;
+  };
   photos?: Array<{ filename: string; url?: string; chainageTag?: string; label?: string }>;
 }
 

@@ -116,13 +116,15 @@ export async function compressAndSavePhotoToDisk(
     const destFile = new File(photosDir, `${clientPhotoId}.jpg`);
     const srcFile = new File(manipulated.uri);
     if (srcFile.exists) {
-      srcFile.copy(destFile);
-      try {
-        srcFile.delete();
-      } catch {
-        // Non-fatal temp cache cleanup
+      await srcFile.copy(destFile, { overwrite: true });
+      if (destFile.exists && (destFile.size ?? 1) > 0) {
+        try {
+          srcFile.delete();
+        } catch {
+          // Non-fatal temp cache cleanup
+        }
+        return { localUri: destFile.uri, sizeBytes: destFile.size ?? undefined };
       }
-      return { localUri: destFile.uri, sizeBytes: destFile.size ?? undefined };
     }
     return { localUri: manipulated.uri };
   } catch {
@@ -241,7 +243,8 @@ export function localPhotoExists(uri: string): boolean {
   if (!uri) return false;
   if (!uri.startsWith('file://')) return true;
   try {
-    return new File(uri).exists;
+    const f = new File(uri);
+    return f.exists && (f.size === null || f.size > 0);
   } catch {
     return false;
   }

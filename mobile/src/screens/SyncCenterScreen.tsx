@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -10,20 +10,40 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { spacing } from '../theme/theme';
 import { useInspectionStore } from '../context/InspectionContext';
 
 export default function SyncCenterScreen() {
-  const { syncQueue, syncHistory, isOnline, isSyncing, syncAllPending } = useInspectionStore();
+  const {
+    syncQueue,
+    syncHistory,
+    isOnline,
+    isSyncing,
+    preferences,
+    syncAllPending,
+    refreshConnectivity,
+  } = useInspectionStore();
   const [dismissedConflict, setDismissedConflict] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshConnectivity().then((connected) => {
+        if (connected && preferences.autoSync && syncQueue.length > 0) {
+          void syncAllPending();
+        }
+      });
+    }, [refreshConnectivity, preferences.autoSync, syncQueue.length, syncAllPending])
+  );
 
   const pendingPhotosCount = syncQueue.reduce((sum, item) => sum + item.photos.length, 0);
   const totalPendingItems = syncQueue.length + pendingPhotosCount;
   const latestConflict = syncHistory.find((h) => h.conflictNote);
 
   const handleSyncNow = async () => {
-    if (!isOnline) {
+    const connected = await refreshConnectivity();
+    if (!connected) {
       Alert.alert(
         'Device Offline',
         'No active internet connection. Your inspection queue stays safe on phone storage and will auto-sync when connectivity returns.'

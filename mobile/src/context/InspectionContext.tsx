@@ -50,6 +50,7 @@ interface InspectionContextValue {
   storageInfo: DetailedStorageInfo;
   refreshRFIs: () => Promise<void>;
   refreshStorageInfo: () => Promise<void>;
+  refreshConnectivity: () => Promise<boolean>;
   updatePreferences: (patch: Partial<AppPreferences>) => Promise<void>;
   updateUserPhone: (phone: string) => Promise<void>;
   saveInspectionOffline: (payload: OfflineSyncInspectionPayload) => Promise<void>;
@@ -204,15 +205,32 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
     return syncPromiseRef.current;
   }, [refreshRFIs, refreshStorageInfo]);
 
-  const shouldAutoSyncForNetwork = useCallback((net: Network.NetworkState) => {
-    if (!prefsRef.current.autoSync) return false;
-    const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
-    if (!connected) return false;
-    if (prefsRef.current.wifiOnly && net.type !== Network.NetworkStateType.WIFI) {
-      return false;
-    }
-    return true;
+  const isNetworkConnected = useCallback((net: Network.NetworkState) => {
+    return Boolean(net.isConnected && net.type !== Network.NetworkStateType.NONE);
   }, []);
+
+  const shouldAutoSyncForNetwork = useCallback(
+    (net: Network.NetworkState) => {
+      if (!prefsRef.current.autoSync) return false;
+      if (!isNetworkConnected(net)) return false;
+      if (prefsRef.current.wifiOnly && net.type !== Network.NetworkStateType.WIFI) {
+        return false;
+      }
+      return true;
+    },
+    [isNetworkConnected]
+  );
+
+  const refreshConnectivity = useCallback(async (): Promise<boolean> => {
+    try {
+      const net = await Network.getNetworkStateAsync();
+      const connected = isNetworkConnected(net);
+      setIsOnline(connected);
+      return connected;
+    } catch {
+      return isOnline;
+    }
+  }, [isNetworkConnected, isOnline]);
 
   // Hydrate persisted offline state on app launch (survives force-close & restart)
   useEffect(() => {
@@ -234,7 +252,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       setStorageInfo(detailedStorage);
 
       const net = await Network.getNetworkStateAsync();
-      const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
+      const connected = isNetworkConnected(net);
       setIsOnline(connected);
       await registerBackgroundSyncTask(prefs.syncIntervalMinutes);
       if (connected) {
@@ -246,22 +264,37 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       }
       await refreshStorageInfo();
     })();
-  }, [refreshRFIs, syncAllPending, shouldAutoSyncForNetwork, refreshStorageInfo]);
+  }, [refreshRFIs, syncAllPending, shouldAutoSyncForNetwork, refreshStorageInfo, isNetworkConnected]);
 
   // Auto-sync whenever connectivity returns (respecting Auto Sync & Wi-Fi Only settings)
   useEffect(() => {
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const sub = Network.addNetworkStateListener((state) => {
-      const connected = Boolean(state.isConnected && state.isInternetReachable !== false);
+      const connected = isNetworkConnected(state);
       setIsOnline(connected);
       if (connected) {
         refreshRFIs().catch(() => {});
         if (shouldAutoSyncForNetwork(state)) {
           syncAllPending().catch(() => {});
+          // Retry once after cellular/Wi-Fi DNS handshake settles (~2.5s)
+          if (retryTimer) clearTimeout(retryTimer);
+          retryTimer = setTimeout(() => {
+            Network.getNetworkStateAsync()
+              .then((fresh) => {
+                if (shouldAutoSyncForNetwork(fresh)) {
+                  syncAllPending().catch(() => {});
+                }
+              })
+              .catch(() => {});
+          }, 2500);
         }
       }
     });
-    return () => sub.remove();
-  }, [syncAllPending, refreshRFIs, shouldAutoSyncForNetwork]);
+    return () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      sub.remove();
+    };
+  }, [syncAllPending, refreshRFIs, shouldAutoSyncForNetwork, isNetworkConnected]);
 
   // Refresh assigned RFIs and retry pending sync when app returns to foreground
   useEffect(() => {
@@ -269,7 +302,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       if (nextState === 'active') {
         await refreshStorageInfo();
         const net = await Network.getNetworkStateAsync();
-        const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
+        const connected = isNetworkConnected(net);
         setIsOnline(connected);
         if (connected) {
           refreshRFIs().catch(() => {});
@@ -280,7 +313,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       }
     });
     return () => sub.remove();
-  }, [refreshRFIs, syncAllPending, shouldAutoSyncForNetwork, refreshStorageInfo]);
+  }, [refreshRFIs, syncAllPending, shouldAutoSyncForNetwork, refreshStorageInfo, isNetworkConnected]);
 
   const saveInspectionOffline = useCallback(
     async (payload: OfflineSyncInspectionPayload) => {
@@ -349,6 +382,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
         storageInfo,
         refreshRFIs,
         refreshStorageInfo,
+        refreshConnectivity,
         updatePreferences,
         updateUserPhone,
         saveInspectionOffline,

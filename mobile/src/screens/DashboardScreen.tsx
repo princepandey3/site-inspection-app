@@ -79,6 +79,7 @@ export default function DashboardScreen({ navigation }: Props) {
     userProfile,
     storageInfo,
     refreshRFIs,
+    refreshConnectivity,
     syncAllPending,
     isSyncing,
   } = useInspectionStore();
@@ -161,8 +162,9 @@ export default function DashboardScreen({ navigation }: Props) {
 
   useFocusEffect(
     useCallback(() => {
+      refreshConnectivity();
       refreshRFIs();
-    }, [refreshRFIs])
+    }, [refreshConnectivity, refreshRFIs])
   );
 
   const recentRfis = rfis.slice(0, 3);
@@ -173,12 +175,27 @@ export default function DashboardScreen({ navigation }: Props) {
 
   const handleQuickSync = async () => {
     if (syncState === 'syncing' || isSyncing) return;
+    const connected = await refreshConnectivity();
+    if (!connected) {
+      Alert.alert(
+        'Device Offline',
+        'Turn on mobile data or Wi-Fi to sync. Pending updates stay saved safely offline.'
+      );
+      return;
+    }
     setSyncState('syncing');
-    await syncAllPending();
-    setSyncState('synced');
-    setTimeout(() => {
-      setSyncState('complete');
-    }, 1500);
+    const res = await syncAllPending();
+    if (res.syncedCount > 0 && !res.errorMessage) {
+      setSyncState('synced');
+      setTimeout(() => {
+        setSyncState('idle');
+      }, 2000);
+    } else {
+      setSyncState('idle');
+      if (res.errorMessage) {
+        Alert.alert('Sync Deferred', `${res.errorMessage}. Records remain saved locally.`);
+      }
+    }
   };
 
   const corridorSummary = useMemo(() => {
@@ -358,9 +375,7 @@ export default function DashboardScreen({ navigation }: Props) {
           <View style={styles.syncBottom}>
             <View style={styles.syncPendingRow}>
               <View style={styles.syncCountBadge}>
-                <Text style={styles.syncCountText}>
-                  {syncState === 'complete' || syncState === 'synced' ? 0 : syncQueue.length}
-                </Text>
+                <Text style={styles.syncCountText}>{syncQueue.length}</Text>
               </View>
               <Text style={styles.syncPendingLabel}>pending updates to upload</Text>
             </View>

@@ -34,7 +34,7 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
 
     const token = await loadMobileAuthToken();
     const net = await Network.getNetworkStateAsync();
-    const connected = Boolean(net.isConnected && net.isInternetReachable !== false);
+    const connected = Boolean(net.isConnected && net.type !== Network.NetworkStateType.NONE);
     if (!token || !connected) {
       return BackgroundFetch.BackgroundFetchResult.NoData;
     }

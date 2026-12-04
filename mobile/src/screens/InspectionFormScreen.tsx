@@ -223,7 +223,7 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
       }
       const res = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        quality: 0.9,
+        quality: 0.75,
       });
       if (!res.canceled && res.assets[0]) {
         await savePickedAsset(res.assets[0].uri, 'Site Capture');
@@ -246,7 +246,7 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
       }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.9,
+        quality: 0.75,
       });
       if (!res.canceled && res.assets[0]) {
         await savePickedAsset(res.assets[0].uri, 'Surface Check');

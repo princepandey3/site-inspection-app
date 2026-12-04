@@ -105,7 +105,7 @@ export async function compressAndSavePhotoToDisk(
     const manipulated = await manipulateAsync(
       sourceUri,
       [{ resize: { width: 1280 } }],
-      { compress: 0.85, format: SaveFormat.JPEG }
+      { compress: 0.78, format: SaveFormat.JPEG }
     );
 
     const photosDir = new Directory(Paths.document, 'site-photos');
@@ -117,6 +117,11 @@ export async function compressAndSavePhotoToDisk(
     const srcFile = new File(manipulated.uri);
     if (srcFile.exists) {
       srcFile.copy(destFile);
+      try {
+        srcFile.delete();
+      } catch {
+        // Non-fatal temp cache cleanup
+      }
       return { localUri: destFile.uri, sizeBytes: destFile.size ?? undefined };
     }
     return { localUri: manipulated.uri };

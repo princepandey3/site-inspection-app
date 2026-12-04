@@ -261,9 +261,9 @@ export default function InspectionDecisionScreen({ route, navigation }: Props) {
           </View>
 
           <View style={styles.evidenceGrid}>
-            {evidencePhotos.map((photo) => (
+            {evidencePhotos.map((photo, idx) => (
               <TouchableOpacity
-                key={photo.clientPhotoId}
+                key={`${photo.clientPhotoId}-${idx}`}
                 style={styles.evidenceCard}
                 activeOpacity={0.85}
                 onPress={() =>

@@ -69,6 +69,15 @@ export function resolveMobileAssetUrl(url: string): string {
   return url;
 }
 
+function dedupePhotosById<T extends { clientPhotoId: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.clientPhotoId)) return false;
+    seen.add(item.clientPhotoId);
+    return true;
+  });
+}
+
 function mapBackendRfiToMobile(raw: Record<string, unknown>): RFIItem {
   const start = String(raw.chainageFrom || '2+000');
   const end = String(raw.chainageTo || '2+500');
@@ -83,13 +92,15 @@ function mapBackendRfiToMobile(raw: Record<string, unknown>): RFIItem {
   const rawPhotos = Array.isArray(raw.contractorPhotos)
     ? (raw.contractorPhotos as Array<Record<string, unknown>>)
     : [];
-  const contractorPhotos: ContractorPhotoItem[] = rawPhotos.map((p, idx) => ({
-    clientPhotoId: String(p.clientPhotoId || `cphoto-${idx}`),
-    filename: String(p.filename || `photo_${idx + 1}.jpg`),
-    url: resolveMobileAssetUrl(String(p.url || '')),
-    caption: p.caption ? String(p.caption) : undefined,
-    chainageTag: p.chainageTag ? String(p.chainageTag) : undefined,
-  }));
+  const contractorPhotos: ContractorPhotoItem[] = dedupePhotosById(
+    rawPhotos.map((p, idx) => ({
+      clientPhotoId: String(p.clientPhotoId || `cphoto-${idx}`),
+      filename: String(p.filename || `photo_${idx + 1}.jpg`),
+      url: resolveMobileAssetUrl(String(p.url || '')),
+      caption: p.caption ? String(p.caption) : undefined,
+      chainageTag: p.chainageTag ? String(p.chainageTag) : undefined,
+    }))
+  );
 
   return {
     id: String(raw.rfiCode || raw.id),
@@ -145,14 +156,16 @@ export async function fetchMobileRFIDetail(rfiCode: string): Promise<RFIItem | n
   const rawEngPhotos = Array.isArray(data.latestInspection?.photos)
     ? data.latestInspection!.photos!
     : [];
-  const engineerPhotos: EngineerPhotoItem[] = rawEngPhotos.map((p, idx) => ({
-    clientPhotoId: String(p.clientPhotoId || `ephoto-${idx}`),
-    filename: String(p.filename || `inspection_${idx + 1}.jpg`),
-    url: resolveMobileAssetUrl(String(p.url || '')),
-    chainageTag: p.chainageTag ? String(p.chainageTag) : undefined,
-    label: p.label ? String(p.label) : undefined,
-    uploadedAt: p.uploadedAt ? String(p.uploadedAt) : undefined,
-  }));
+  const engineerPhotos: EngineerPhotoItem[] = dedupePhotosById(
+    rawEngPhotos.map((p, idx) => ({
+      clientPhotoId: String(p.clientPhotoId || `ephoto-${idx}`),
+      filename: String(p.filename || `inspection_${idx + 1}.jpg`),
+      url: resolveMobileAssetUrl(String(p.url || '')),
+      chainageTag: p.chainageTag ? String(p.chainageTag) : undefined,
+      label: p.label ? String(p.label) : undefined,
+      uploadedAt: p.uploadedAt ? String(p.uploadedAt) : undefined,
+    }))
+  );
   return {
     ...mapped,
     conflictResolution: conflictNote,

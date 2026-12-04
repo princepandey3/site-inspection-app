@@ -68,9 +68,9 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.photosRail}
     >
-      {items.map((photo) => (
+      {items.map((photo, idx) => (
         <TouchableOpacity
-          key={photo.clientPhotoId}
+          key={`${photo.clientPhotoId}-${idx}`}
           style={styles.photoCard}
           activeOpacity={0.85}
           onPress={() =>

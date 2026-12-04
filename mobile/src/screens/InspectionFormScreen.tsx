@@ -192,7 +192,9 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
         `Only ${storageInfo.availableGb.toFixed(2)} GB free on device. Photos are compressed before saving.`
       );
     }
-    const clientPhotoId = `${rfiId}-photo-${Date.now()}`;
+    const clientPhotoId = `${rfiId}-photo-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 6)}`;
     const saved = await compressAndSavePhotoToDisk(assetUri, clientPhotoId);
     const nextIdx = photos.length + 1;
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -375,7 +377,7 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
               ].slice(rowIdx * 2, rowIdx * 2 + 2);
               return (
                 <View key={rowIdx} style={styles.photosRow}>
-                  {items.map((item) => {
+                  {items.map((item, idx) => {
                     if (item.clientPhotoId === '__add__') {
                       return (
                         <TouchableOpacity
@@ -394,7 +396,7 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
                     const photo = item as OfflinePhotoRecord;
                     return (
                       <TouchableOpacity
-                        key={photo.clientPhotoId}
+                        key={`${photo.clientPhotoId}-${idx}`}
                         style={styles.photoThumbCard}
                         activeOpacity={0.85}
                         onPress={() =>

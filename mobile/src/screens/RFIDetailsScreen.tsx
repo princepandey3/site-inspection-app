@@ -139,9 +139,53 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
               <Text style={styles.ticketId}>{rfi.id}</Text>
             </View>
             <View style={styles.badgesRow}>
-              <View style={styles.submittedPill}>
-                <MaterialIcons name="schedule" size={14} color="#2a1700" />
-                <Text style={styles.submittedText}>{rfi.status}</Text>
+              <View
+                style={[
+                  styles.submittedPill,
+                  rfi.status === 'Rejected' || rfi.status === 'Overdue'
+                    ? { backgroundColor: '#ffdad6' }
+                    : rfi.status === 'Approved'
+                    ? { backgroundColor: '#6ffbbe' }
+                    : rfi.status === 'Inspected'
+                    ? { backgroundColor: '#dce9ff' }
+                    : undefined,
+                ]}
+              >
+                <MaterialIcons
+                  name={
+                    rfi.status === 'Rejected'
+                      ? 'cancel'
+                      : rfi.status === 'Approved'
+                      ? 'check-circle'
+                      : rfi.status === 'Overdue'
+                      ? 'warning'
+                      : 'schedule'
+                  }
+                  size={14}
+                  color={
+                    rfi.status === 'Rejected' || rfi.status === 'Overdue'
+                      ? '#93000a'
+                      : rfi.status === 'Approved'
+                      ? '#002113'
+                      : rfi.status === 'Inspected'
+                      ? '#0b1c30'
+                      : '#2a1700'
+                  }
+                />
+                <Text
+                  style={[
+                    styles.submittedText,
+                    rfi.status === 'Rejected' || rfi.status === 'Overdue'
+                      ? { color: '#93000a' }
+                      : rfi.status === 'Approved'
+                      ? { color: '#002113' }
+                      : rfi.status === 'Inspected'
+                      ? { color: '#0b1c30' }
+                      : undefined,
+                  ]}
+                >
+                  {rfi.status}
+                </Text>
               </View>
               <View style={styles.versionPill}>
                 <Text style={styles.versionText}>v{rfi.version ?? 1}</Text>

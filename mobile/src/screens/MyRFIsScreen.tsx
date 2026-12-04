@@ -90,6 +90,15 @@ export default function MyRFIsScreen({ navigation }: Props) {
           icon: 'checklist' as const,
           subColor: '#45464d',
         };
+      case 'Rejected':
+        return {
+          barColor: '#ba1a1a',
+          badgeBg: '#ffdad6',
+          badgeText: '#93000a',
+          icon: 'cancel' as const,
+          subColor: '#ba1a1a',
+          cardBg: '#fff5f5',
+        };
       default:
         return {
           barColor: '#009668',
@@ -220,7 +229,12 @@ export default function MyRFIsScreen({ navigation }: Props) {
         renderItem={({ item: rfi }) => {
           const st = getCardStyle(rfi.status);
           return (
-            <View style={styles.card}>
+            <View
+              style={[
+                styles.card,
+                st.cardBg ? { backgroundColor: st.cardBg, borderWidth: 1, borderColor: '#ffdad6' } : undefined,
+              ]}
+            >
               {/* Top Alert Line */}
               <View style={[styles.topAlertBar, { backgroundColor: st.barColor }]} />
 

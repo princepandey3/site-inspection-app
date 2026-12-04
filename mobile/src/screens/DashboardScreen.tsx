@@ -391,14 +391,6 @@ export default function DashboardScreen({ navigation }: Props) {
         <View style={styles.quickActions}>
           <TouchableOpacity
             style={styles.actionPill}
-            onPress={() => Alert.alert('QR Scanner', 'Point camera at site chainage marker QR.')}
-          >
-            <MaterialIcons name="qr-code-scanner" size={20} color="#0b1c30" />
-            <Text style={styles.actionLabel}>Scan QR</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionPill}
             onPress={() => navigation.navigate('InspectionForm', { rfiId: 'RFI-1042' })}
           >
             <MaterialIcons name="add-circle" size={20} color="#855300" />
@@ -407,7 +399,7 @@ export default function DashboardScreen({ navigation }: Props) {
 
           <TouchableOpacity
             style={styles.actionPill}
-            onPress={() => Alert.alert('Corridor Map', USER_PROFILE.corridor)}
+            onPress={() => setCorridorMapOpen(true)}
           >
             <MaterialIcons name="map" size={20} color="#45464d" />
             <Text style={styles.actionLabel}>Corridor</Text>

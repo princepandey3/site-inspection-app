@@ -311,7 +311,7 @@ export default function DashboardScreen({ navigation }: Props) {
             <View style={styles.sectionTitleRow}>
               <Text style={styles.sectionTitle}>Recent RFIs</Text>
               <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>3</Text>
+                <Text style={styles.countBadgeText}>{recentRfis.length}</Text>
               </View>
             </View>
             <TouchableOpacity
@@ -325,8 +325,23 @@ export default function DashboardScreen({ navigation }: Props) {
 
           <View style={styles.rfiList}>
             {recentRfis.map((rfi) => {
-              const isOverdue = rfi.status === 'Overdue';
-              const isPending = rfi.status === 'Pending';
+              const isOverdue = rfi.status === 'Overdue' || rfi.status === 'Rejected';
+              const isPending = rfi.status === 'Pending' || rfi.status === 'Submitted';
+              const isInspected = rfi.status === 'Inspected';
+              const pillBg = isOverdue
+                ? '#ffdad6'
+                : isPending
+                ? '#ffddb8'
+                : isInspected
+                ? '#dce9ff'
+                : '#6ffbbe';
+              const pillText = isOverdue
+                ? '#93000a'
+                : isPending
+                ? '#2a1700'
+                : isInspected
+                ? '#45464d'
+                : '#002113';
 
               return (
                 <TouchableOpacity
@@ -340,26 +355,8 @@ export default function DashboardScreen({ navigation }: Props) {
                       <View style={styles.rfiIdChip}>
                         <Text style={styles.rfiIdText}>{rfi.id}</Text>
                       </View>
-                      <View
-                        style={[
-                          styles.statusPill,
-                          {
-                            backgroundColor: isOverdue
-                              ? '#ffdad6'
-                              : isPending
-                              ? '#ffddb8'
-                              : '#6ffbbe',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusText,
-                            {
-                              color: isOverdue ? '#ba1a1a' : isPending ? '#653e00' : '#009668',
-                            },
-                          ]}
-                        >
+                      <View style={[styles.statusPill, { backgroundColor: pillBg }]}>
+                        <Text style={[styles.statusText, { color: pillText }]}>
                           {rfi.status}
                         </Text>
                       </View>

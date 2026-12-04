@@ -72,8 +72,16 @@ type Props = CompositeScreenProps<
 >;
 
 export default function DashboardScreen({ navigation }: Props) {
-  const { rfis, syncQueue, syncHistory, userProfile, refreshRFIs, syncAllPending, isSyncing } =
-    useInspectionStore();
+  const {
+    rfis,
+    syncQueue,
+    syncHistory,
+    userProfile,
+    storageInfo,
+    refreshRFIs,
+    syncAllPending,
+    isSyncing,
+  } = useInspectionStore();
   const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced' | 'complete'>('idle');
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
@@ -123,8 +131,17 @@ export default function DashboardScreen({ navigation }: Props) {
         goToSync: true,
       });
     }
+    if (storageInfo.lowStorageWarning) {
+      items.push({
+        id: 'low-storage-warning',
+        title: 'Low Device Storage (<250 MB)',
+        body: `Only ${storageInfo.availableGb.toFixed(1)} GB free. Sync pending inspections to free disk space.`,
+        severity: 'warning',
+        goToSync: true,
+      });
+    }
     return items;
-  }, [rfis, syncHistory, syncQueue]);
+  }, [rfis, syncHistory, syncQueue, storageInfo.lowStorageWarning, storageInfo.availableGb]);
 
   const unreadNotifications = allNotifications.filter((n) => !readNotifIds.includes(n.id));
 
@@ -287,6 +304,34 @@ export default function DashboardScreen({ navigation }: Props) {
             </TouchableOpacity>
           </View>
         </View>
+
+        {storageInfo.lowStorageWarning && (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('MainTabs', { screen: 'Sync' })}
+            activeOpacity={0.85}
+            style={{
+              backgroundColor: '#ffdad6',
+              borderRadius: 12,
+              padding: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              borderWidth: 1,
+              borderColor: '#f5b8b1',
+            }}
+          >
+            <MaterialIcons name="sd-storage" size={20} color="#93000a" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#93000a' }}>
+                Low Device Storage ({storageInfo.availableGb.toFixed(1)} GB free)
+              </Text>
+              <Text style={{ fontSize: 11, color: '#690005', marginTop: 1 }}>
+                Less than 250 MB left. Sync queued inspections to free local photo space.
+              </Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={18} color="#93000a" />
+          </TouchableOpacity>
+        )}
 
         {/* Prominent Synchronization Card */}
         <TouchableOpacity

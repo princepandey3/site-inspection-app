@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { loadMobileAuthToken, savePushTokenToBackend } from './api';
@@ -36,7 +37,11 @@ export async function registerPushTokenWithBackend(): Promise<string | null> {
       return null;
     }
 
-    const tokenRes = await Notifications.getExpoPushTokenAsync();
+    const projectId =
+      Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    const tokenRes = await Notifications.getExpoPushTokenAsync(
+      projectId ? { projectId } : undefined
+    );
     const pushToken = tokenRes.data;
 
     const authToken = await loadMobileAuthToken();

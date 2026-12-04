@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import './src/services/backgroundSync';
-import { NavigationContainer } from '@react-navigation/native';
+import * as Notifications from 'expo-notifications';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -24,6 +28,7 @@ import InspectionDecisionScreen from './src/screens/InspectionDecisionScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 function MainTabs() {
   const { syncQueue } = useInspectionStore();
@@ -80,10 +85,26 @@ function MainTabs() {
 }
 
 export default function App() {
+  useEffect(() => {
+    const navigateFromNotification = (response: Notifications.NotificationResponse | null) => {
+      const rfiCode = response?.notification?.request?.content?.data?.rfiCode;
+      if (typeof rfiCode === 'string' && rfiCode && navigationRef.isReady()) {
+        navigationRef.navigate('RFIDetails', { rfiId: rfiCode });
+      }
+    };
+
+    Notifications.getLastNotificationResponseAsync()
+      .then(navigateFromNotification)
+      .catch(() => {});
+
+    const sub = Notifications.addNotificationResponseReceivedListener(navigateFromNotification);
+    return () => sub.remove();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <InspectionProvider>
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef}>
           <StatusBar style="dark" />
           <Stack.Navigator initialRouteName="Splash" screenOptions={{ headerShown: false }}>
             <Stack.Screen name="Splash" component={SplashScreen} />

@@ -8,6 +8,7 @@ import { createApp } from '../app.js';
 import { User } from '../models/User.js';
 import { RFI } from '../models/RFI.js';
 import { Inspection } from '../models/Inspection.js';
+import { MediaAsset } from '../models/MediaAsset.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Holiday } from '../models/Holiday.js';
 import {
@@ -35,6 +36,13 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await mongoose.connection.db?.dropDatabase();
+  await Promise.all([
+    User.createIndexes(),
+    RFI.createIndexes(),
+    Inspection.createIndexes(),
+    Holiday.createIndexes(),
+    AuditLog.createIndexes(),
+  ]);
 
   const hash = await bcrypt.hash('pass1234', 10);
   await User.create([
@@ -250,6 +258,55 @@ describe('SiteInspect Backend Assignment Suite', () => {
     const savedInspection = await Inspection.findOne({ clientInspectionId });
     expect(totalInspections).toBe(1);
     expect(savedInspection?.photos.length).toBe(3);
+
+    // Parallel concurrency burst (Promise.all) for inspection + multipart photo upload
+    const parallelInspId = 'offline-uuid-parallel-1';
+    const parallelPayload = {
+      clientInspectionId: parallelInspId,
+      rfiCode,
+      clientRfiVersion: 1,
+      notes: 'Concurrent retry burst',
+      decision: 'Approved',
+      deviceCapturedAt: new Date().toISOString(),
+      gps: { lat: 28.6139, lng: 77.209 },
+    };
+    const [concInsp1, concInsp2] = await Promise.all([
+      request(app)
+        .post('/api/sync/inspections')
+        .set('Authorization', `Bearer ${engineer1Token}`)
+        .send(parallelPayload),
+      request(app)
+        .post('/api/sync/inspections')
+        .set('Authorization', `Bearer ${engineer1Token}`)
+        .send(parallelPayload),
+    ]);
+    expect([concInsp1.status, concInsp2.status].sort()).toEqual([200, 201]);
+    expect([concInsp1.body.deduplicated, concInsp2.body.deduplicated].sort()).toEqual([false, true]);
+    expect(await Inspection.countDocuments({ clientInspectionId: parallelInspId })).toBe(1);
+
+    const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const [concPhoto1, concPhoto2] = await Promise.all([
+      request(app)
+        .post(`/api/sync/inspections/${parallelInspId}/photos`)
+        .set('Authorization', `Bearer ${engineer1Token}`)
+        .field('clientPhotoId', 'parallel-photo-1')
+        .field('chainageTag', 'CH 2+250')
+        .attach('photo', fakeJpeg, 'parallel.jpg'),
+      request(app)
+        .post(`/api/sync/inspections/${parallelInspId}/photos`)
+        .set('Authorization', `Bearer ${engineer1Token}`)
+        .field('clientPhotoId', 'parallel-photo-1')
+        .field('chainageTag', 'CH 2+250')
+        .attach('photo', fakeJpeg, 'parallel.jpg'),
+    ]);
+    expect([concPhoto1.status, concPhoto2.status].sort()).toEqual([200, 201]);
+    expect([concPhoto1.body.deduplicated, concPhoto2.body.deduplicated].sort()).toEqual([
+      false,
+      true,
+    ]);
+    const parallelSaved = await Inspection.findOne({ clientInspectionId: parallelInspId });
+    expect(parallelSaved?.photos.length).toBe(1);
+    expect(await MediaAsset.countDocuments()).toBe(1);
   });
 
   it('conflict rule: rejection always wins over approval regardless of order, and detects contractor offline edits', async () => {

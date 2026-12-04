@@ -251,7 +251,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
 
   return (
     <PortalLayout pageTitle="RFI Details">
-      <main className="flex-1 p-6 lg:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-4 sm:gap-6 max-w-7xl w-full mx-auto">
         {/* Page Header */}
         <section className="flex flex-col gap-2">
           <div>
@@ -264,13 +264,13 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
             </Link>
           </div>
 
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-[28px] leading-[36px] font-semibold text-on-surface tracking-tight">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-3 sm:gap-4">
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <h1 className="text-[22px] leading-[28px] sm:text-[28px] sm:leading-[36px] font-semibold text-on-surface tracking-tight">
                   RFI Details
                 </h1>
-                <span className="px-2.5 py-1 rounded bg-surface-container-low text-[13px] font-medium text-primary tabular-nums">
+                <span className="px-2.5 py-1 rounded bg-surface-container-low text-[12px] sm:text-[13px] font-medium text-primary tabular-nums">
                   {rfi.id}
                 </span>
                 <span
@@ -279,16 +279,16 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                   {viewState}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-4 text-[12px] text-on-surface-variant tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-on-surface-variant tabular-nums">
                 <span>Submitted: {rfi.submittedDate}, 09:15</span>
-                <span>·</span>
+                <span className="hidden sm:inline">·</span>
                 <span>Last Updated: {rfi.updatedDate}, 11:40</span>
               </div>
             </div>
 
             {/* Interactive Status Preview Switcher */}
             <div
-              className="inline-flex items-center gap-1 p-1 rounded-lg border border-outline-variant bg-surface-container-lowest"
+              className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-lg border border-outline-variant bg-surface-container-lowest"
               role="group"
               aria-label="Preview RFI lifecycle state"
             >
@@ -315,7 +315,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
           {/* Left Main Column */}
           <div className="lg:col-span-8 flex flex-col gap-6">
             {/* RFI Information Card */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
               <div className="flex items-center justify-between gap-3 border-b border-outline-variant pb-3">
                 <h2 className="text-[16px] font-semibold text-on-surface">RFI Information</h2>
                 <span className="px-2.5 py-0.5 rounded bg-surface text-[12px] font-medium text-on-surface-variant">
@@ -352,7 +352,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
             </section>
 
             {/* Inspection Location Card */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
               <div className="flex items-center justify-between gap-3 border-b border-outline-variant pb-3">
                 <h2 className="text-[16px] font-semibold text-on-surface">Inspection Location</h2>
                 <span className="text-[12px] font-medium text-primary tabular-nums">
@@ -387,11 +387,11 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                 </div>
               </div>
 
-              <div className="bg-surface border border-outline-variant rounded-lg p-4 flex flex-col gap-2">
-                <div className="flex items-center justify-between text-[12px] font-medium text-on-surface-variant tabular-nums">
+              <div className="bg-surface border border-outline-variant rounded-lg p-3.5 sm:p-4 flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] sm:text-[12px] font-medium text-on-surface-variant tabular-nums">
                   <span>0+000</span>
                   <span className="text-action">
-                    Inspection Segment: {rfi.startChainage} → {rfi.endChainage}
+                    Segment: {rfi.startChainage} → {rfi.endChainage}
                   </span>
                   <span>5+000</span>
                 </div>
@@ -407,7 +407,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
             </section>
 
             {/* Submitted Photos */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
               <div className="flex items-center justify-between gap-3 border-b border-outline-variant pb-3">
                 <h2 className="text-[16px] font-semibold text-on-surface">Submitted Photos</h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-surface text-[12px] font-medium text-on-surface-variant tabular-nums">
@@ -445,7 +445,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
 
             {/* Engineer Feedback Section */}
             <section className="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
-              <div className="bg-primary px-6 py-3.5 flex items-center justify-between gap-3">
+              <div className="bg-primary px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-lg text-on-primary">
                     engineering
@@ -458,7 +458,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
               </div>
 
               {conflictResolution && (
-                <div className="mx-6 mt-5 bg-warning-container border border-warning/30 rounded-lg p-4 flex items-start gap-3">
+                <div className="mx-4 sm:mx-6 mt-4 sm:mt-5 bg-warning-container border border-warning/30 rounded-lg p-4 flex items-start gap-3">
                   <span className="material-symbols-outlined text-xl text-on-warning-container shrink-0">
                     call_split
                   </span>
@@ -472,7 +472,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
               )}
 
               {viewState === 'Submitted' && (
-                <div className="p-6 flex items-start gap-3">
+                <div className="p-4 sm:p-6 flex items-start gap-3">
                   <div className="w-10 h-10 rounded-full bg-info-container text-on-info-container flex items-center justify-center shrink-0">
                     <span className="material-symbols-outlined text-xl">schedule</span>
                   </div>
@@ -489,7 +489,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
               )}
 
               {viewState === 'Approved' && (
-                <div className="p-6 flex flex-col gap-4">
+                <div className="p-4 sm:p-6 flex flex-col gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant">
                     <div className="flex flex-col">
                       <span className="text-[13px] font-medium text-on-surface">
@@ -523,7 +523,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                       <span className="text-[12px] font-medium text-on-surface-variant">
                         Engineer Inspection Photos ({latestInspection.photos.length})
                       </span>
-                      <div className="flex flex-wrap gap-3">
+                      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
                         {latestInspection.photos.map((photo, idx) => {
                           const imgUrl = resolveAssetUrl(photo.url || '') || SITE_PHOTOS.subgrade;
                           return (
@@ -536,7 +536,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                                   title: `${photo.label || 'Inspection Photo'}${photo.chainageTag ? ` — ${photo.chainageTag}` : ''}`,
                                 })
                               }
-                              className="w-44 border border-outline-variant rounded-lg overflow-hidden cursor-pointer text-left"
+                              className="w-full sm:w-44 border border-outline-variant rounded-lg overflow-hidden cursor-pointer text-left"
                             >
                               <img
                                 src={imgUrl}
@@ -556,7 +556,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
               )}
 
               {viewState === 'Rejected' && (
-                <div className="p-6 flex flex-col gap-4">
+                <div className="p-4 sm:p-6 flex flex-col gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant">
                     <div className="flex flex-col">
                       <span className="text-[13px] font-medium text-on-surface">
@@ -602,7 +602,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                     <span className="text-[12px] font-medium text-on-surface-variant">
                       Engineer Inspection Photos
                     </span>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
                       {latestInspection?.photos && latestInspection.photos.length > 0 ? (
                         latestInspection.photos.map((photo, idx) => {
                           const imgUrl = resolveAssetUrl(photo.url || '') || SITE_PHOTOS.subgrade;
@@ -616,7 +616,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                                   title: `${photo.label || 'Inspection Photo'}${photo.chainageTag ? ` — ${photo.chainageTag}` : ''}`,
                                 })
                               }
-                              className="w-44 border border-outline-variant rounded-lg overflow-hidden cursor-pointer text-left"
+                              className="w-full sm:w-44 border border-outline-variant rounded-lg overflow-hidden cursor-pointer text-left"
                             >
                               <img
                                 src={imgUrl}
@@ -638,7 +638,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                               title: 'Engineer Inspection — CH 2+350',
                             })
                           }
-                          className="w-48 border border-outline-variant rounded-lg overflow-hidden cursor-pointer"
+                          className="col-span-2 sm:w-48 border border-outline-variant rounded-lg overflow-hidden cursor-pointer"
                         >
                           <img
                             src={SITE_PHOTOS.subgrade}

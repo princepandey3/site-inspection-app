@@ -232,7 +232,7 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
             className="fixed inset-0 bg-on-surface/50"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-64 bg-primary text-on-primary flex flex-col justify-between p-6">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full overflow-y-auto bg-primary text-on-primary flex flex-col justify-between p-6">
             <div className="flex flex-col gap-8">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -284,27 +284,27 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
       {/* Main Workspace Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="bg-surface-container-lowest border-b border-outline-variant px-6 lg:px-8 py-4 flex items-center justify-between gap-4 relative">
-          <div className="flex items-center gap-3">
+        <header className="bg-surface-container-lowest border-b border-outline-variant px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center justify-between gap-3 relative">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-outline-variant text-on-surface"
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 shrink-0 rounded border border-outline-variant text-on-surface"
             >
               <span className="material-symbols-outlined">menu</span>
             </button>
-            <div className="flex flex-col">
-              <h1 className="text-[22px] leading-[28px] font-semibold text-on-surface tracking-tight">
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-[18px] sm:text-[22px] leading-[24px] sm:leading-[28px] font-semibold text-on-surface tracking-tight truncate">
                 {pageTitle}
               </h1>
-              <p className="text-[14px] text-on-surface-variant">
+              <p className="text-[12px] sm:text-[14px] text-on-surface-variant truncate">
                 Welcome back, {CONTRACTOR_PROFILE.companyName}.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
             {/* Notification Bell */}
             <div className="relative">
               <button
@@ -322,7 +322,7 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
               </button>
 
               {showNotifs && (
-                <div className="absolute right-0 mt-2 w-80 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg p-4 z-40">
+                <div className="fixed inset-x-4 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 max-h-[70vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg p-4 z-40">
                   <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
                     <span className="text-[14px] font-semibold text-on-surface">
                       Notifications
@@ -386,7 +386,7 @@ export default function PortalLayout({ pageTitle, children }: PortalLayoutProps)
             {/* Contractor Profile / Avatar */}
             <Link
               to="/profile"
-              className="flex items-center gap-3 pl-3 border-l border-outline-variant hover:opacity-90"
+              className="flex items-center gap-3 pl-0 sm:pl-3 sm:border-l border-outline-variant hover:opacity-90"
             >
               <div className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <span className="text-[13px] font-medium text-on-primary">

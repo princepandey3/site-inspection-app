@@ -75,6 +75,7 @@ body {
   font-family: "Inter", sans-serif;
   background-color: #F7F9FC;
   color: #0B1C30;
+  overflow-x: clip;
 }
 
 .material-symbols-outlined {

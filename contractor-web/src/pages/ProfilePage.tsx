@@ -81,12 +81,12 @@ export default function ProfilePage() {
 
   return (
     <PortalLayout pageTitle="Profile & Settings">
-      <main className="flex-1 p-6 lg:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 max-w-7xl w-full mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* Left Column */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
+          <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6">
             {/* Company Profile Card */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline-variant">
                 <div className="flex items-center gap-4">
                   <div className="w-14 h-14 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -158,7 +158,7 @@ export default function ProfilePage() {
             </section>
 
             {/* Change Password Card */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1 pb-3 border-b border-outline-variant">
                 <h2 className="text-[16px] font-semibold text-on-surface">Change Password</h2>
                 <p className="text-[12px] text-on-surface-variant">
@@ -218,7 +218,7 @@ export default function ProfilePage() {
                 <div className="pt-1">
                   <button
                     type="submit"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-action text-on-action hover:bg-action-hover cursor-pointer text-[14px] font-semibold"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-action text-on-action hover:bg-action-hover cursor-pointer text-[14px] font-semibold"
                   >
                     Update Password
                   </button>
@@ -228,17 +228,17 @@ export default function ProfilePage() {
           </div>
 
           {/* Right Column */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
+          <div className="lg:col-span-5 flex flex-col gap-5 sm:gap-6">
             {/* Account Information */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
               <div className="pb-3 border-b border-outline-variant">
                 <h2 className="text-[16px] font-semibold text-on-surface">Account Information</h2>
               </div>
 
               <dl className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-4">
-                  <dt className="text-[12px] font-medium text-on-surface-variant">Account Email</dt>
-                  <dd className="text-[12px] text-on-surface">{CONTRACTOR_PROFILE.email}</dd>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-[12px] font-medium text-on-surface-variant shrink-0">Account Email</dt>
+                  <dd className="text-[12px] text-on-surface text-right break-all min-w-0">{CONTRACTOR_PROFILE.email}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <dt className="text-[12px] font-medium text-on-surface-variant">Account Role</dt>
@@ -264,7 +264,7 @@ export default function ProfilePage() {
             </section>
 
             {/* Notification Preferences */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1 pb-3 border-b border-outline-variant">
                 <h2 className="text-[16px] font-semibold text-on-surface">
                   Notification Preferences
@@ -306,7 +306,7 @@ export default function ProfilePage() {
             </section>
 
             {/* Account Actions */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-2">
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-2">
               <h2 className="text-[16px] font-semibold text-on-surface pb-2 border-b border-outline-variant">
                 Account Actions
               </h2>

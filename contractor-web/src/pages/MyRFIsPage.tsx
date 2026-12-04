@@ -99,18 +99,18 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
 
   return (
     <PortalLayout pageTitle="My RFIs">
-      <main className="flex-1 p-6 lg:p-8 flex flex-col gap-4 max-w-7xl w-full mx-auto">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-4 max-w-7xl w-full mx-auto">
         {/* Quick Actions & Subtitle */}
-        <section className="flex flex-wrap items-center justify-between gap-4">
+        <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4">
           <p className="text-[14px] text-on-surface-variant">
             View and track all your inspection requests.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => onRefreshRFIs?.()}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors text-[14px] font-semibold cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors text-[13px] sm:text-[14px] font-semibold cursor-pointer"
             >
               <span className="material-symbols-outlined text-lg">refresh</span>
               <span>Refresh</span>
@@ -118,7 +118,7 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
 
             <Link
               to="/create-rfi"
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-action text-on-action hover:bg-action-hover transition-colors text-[14px] font-semibold"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2.5 rounded-lg bg-action text-on-action hover:bg-action-hover transition-colors text-[13px] sm:text-[14px] font-semibold whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-lg">add</span>
               <span>Create New RFI</span>
@@ -127,9 +127,9 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
         </section>
 
         {/* Search, Dropdown Filters & Status Chips */}
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex flex-col gap-4">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-4 relative flex items-center">
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-3.5 sm:p-4 flex flex-col gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-12 gap-2.5 sm:gap-3">
+            <div className="col-span-2 md:col-span-4 relative flex items-center">
               <span className="material-symbols-outlined text-lg text-on-surface-variant absolute left-3 pointer-events-none">
                 search
               </span>
@@ -138,16 +138,16 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by RFI ID or package name"
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] text-on-surface placeholder:text-outline focus:border-action focus:ring-2 focus:ring-action/20 focus:outline-none"
+                className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[13px] sm:text-[12px] text-on-surface placeholder:text-outline focus:border-action focus:ring-2 focus:ring-action/20 focus:outline-none"
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="col-span-1 md:col-span-2">
               <select
                 value={pkgFilter}
                 onChange={(e) => setPkgFilter(e.target.value)}
                 aria-label="Filter by package"
-                className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] text-on-surface focus:border-action focus:outline-none"
+                className="w-full px-3 py-2.5 sm:py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[13px] sm:text-[12px] text-on-surface focus:border-action focus:outline-none"
               >
                 <option value="all">All Packages</option>
                 <option value="NH-44 Pkg 1">NH-44 Pkg 1</option>
@@ -156,12 +156,12 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="col-span-1 md:col-span-2">
               <select
                 value={layerFilter}
                 onChange={(e) => setLayerFilter(e.target.value)}
                 aria-label="Filter by layer"
-                className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] text-on-surface focus:border-action focus:outline-none"
+                className="w-full px-3 py-2.5 sm:py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[13px] sm:text-[12px] text-on-surface focus:border-action focus:outline-none"
               >
                 <option value="all">All Layers</option>
                 <option value="Subgrade">Subgrade</option>
@@ -172,12 +172,12 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="col-span-1 md:col-span-2">
               <select
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
                 aria-label="Filter by date range"
-                className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] text-on-surface focus:border-action focus:outline-none"
+                className="w-full px-3 py-2.5 sm:py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[13px] sm:text-[12px] text-on-surface focus:border-action focus:outline-none"
               >
                 <option value="all">All Dates</option>
                 <option value="7d">Last 7 days</option>
@@ -186,14 +186,14 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="col-span-1 md:col-span-2">
               <select
                 value={activeStatus}
                 onChange={(e) =>
                   setActiveStatus(e.target.value as 'all' | ContractorRFIStatus)
                 }
                 aria-label="Filter by status"
-                className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[12px] text-on-surface focus:border-action focus:outline-none"
+                className="w-full px-3 py-2.5 sm:py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-[13px] sm:text-[12px] text-on-surface focus:border-action focus:outline-none"
               >
                 <option value="all">All Statuses</option>
                 <option value="Draft">Draft</option>
@@ -206,8 +206,8 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-outline-variant">
-            <div className="flex flex-wrap items-center gap-2" role="tablist">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 pt-2 border-t border-outline-variant">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap" role="tablist">
               {STATUS_TABS.map((status) => {
                 const isSelected = activeStatus === status;
                 const isOverdueChip = status === 'Overdue';
@@ -218,7 +218,7 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => setActiveStatus(status)}
-                    className={`px-3 py-1 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
+                    className={`px-3 py-1 rounded-full text-[12px] font-medium cursor-pointer transition-colors shrink-0 ${
                       isSelected
                         ? 'bg-primary text-on-primary'
                         : isOverdueChip
@@ -239,9 +239,92 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
           </div>
         </section>
 
-        {/* RFI Data Table */}
+        {/* RFI Data Cards (Mobile) & Table (Desktop) */}
         <section className="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="md:hidden divide-y divide-outline-variant">
+            {paginatedRfis.map((rfi) => (
+              <div
+                key={rfi.id}
+                className={`p-4 flex flex-col gap-3 ${
+                  rfi.status === 'Overdue' ? 'bg-error-container/25' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {rfi.status === 'Overdue' && (
+                      <span className="material-symbols-outlined text-base text-error shrink-0">
+                        warning
+                      </span>
+                    )}
+                    {rfi.status === 'Rejected' && (
+                      <span className="material-symbols-outlined text-base text-error shrink-0">
+                        cancel
+                      </span>
+                    )}
+                    <span className="text-[13px] font-semibold text-primary tabular-nums truncate">
+                      {rfi.id}
+                    </span>
+                  </div>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${statusBadgeClass(
+                      rfi.status
+                    )}`}
+                  >
+                    {rfi.status}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="font-medium text-on-surface">{rfi.packageName}</span>
+                  <span className="px-2 py-0.5 rounded bg-surface text-on-surface-variant font-medium">
+                    {rfi.layerShort}
+                  </span>
+                </div>
+
+                <div className="bg-surface rounded-lg px-3 py-2 flex flex-col gap-1 text-[12px] tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-on-surface font-medium">
+                      {rfi.startChainage} → {rfi.endChainage}
+                    </span>
+                    <span className="text-primary font-semibold">{rfi.lengthMetres} m</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-on-surface-variant">
+                    <span>Sub: {rfi.submittedDate}</span>
+                    <span className={rfi.status === 'Overdue' ? 'text-error font-medium' : ''}>
+                      Upd: {rfi.updatedDate}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {(rfi.status === 'Submitted' || rfi.status === 'Draft') && (
+                    <Link
+                      to="/create-rfi"
+                      className="px-3 py-1.5 rounded-lg border border-outline-variant text-[12px] font-medium text-action hover:bg-surface-container-low"
+                    >
+                      Edit
+                    </Link>
+                  )}
+                  {rfi.status === 'Rejected' && (
+                    <Link
+                      to="/create-rfi"
+                      className="px-3 py-1.5 rounded-lg border border-action/30 bg-info-container/40 text-[12px] font-medium text-action"
+                    >
+                      Correct &amp; Resubmit
+                    </Link>
+                  )}
+                  <Link
+                    to={`/rfis/${rfi.id}`}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-action text-on-action text-[12px] font-semibold"
+                  >
+                    <span>{rfi.status === 'Rejected' ? 'View Feedback' : 'View Details'}</span>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-surface border-b border-outline-variant">
@@ -415,7 +498,7 @@ export default function MyRFIsPage({ rfis, onRefreshRFIs }: MyRFIsPageProps) {
           )}
 
           {/* Pagination Controls */}
-          <div className="px-4 py-3 border-t border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-4">
+          <div className="px-4 py-3 border-t border-outline-variant bg-surface flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
             <span className="text-[12px] text-on-surface-variant tabular-nums">
               Page {safePage} of {totalPages} · {filteredRfis.length} RFI
               {filteredRfis.length === 1 ? '' : 's'}

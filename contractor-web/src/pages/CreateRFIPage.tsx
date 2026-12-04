@@ -188,7 +188,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
 
   return (
     <PortalLayout pageTitle="Create New RFI">
-      <main className="flex-1 p-6 lg:p-8 flex flex-col gap-6 max-w-5xl w-full mx-auto">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-4 sm:gap-6 max-w-5xl w-full mx-auto">
         {/* Breadcrumb & Subtitle */}
         <div className="flex flex-col gap-1">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[12px] font-medium">
@@ -207,7 +207,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
         {submittedId && (
           <div
             role="status"
-            className="bg-success-container border border-success/30 rounded-xl p-5 flex items-start justify-between gap-4"
+            className="bg-success-container border border-success/30 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4"
           >
             <div className="flex items-start gap-3">
               <span className="material-symbols-outlined text-2xl text-on-success-container shrink-0">
@@ -245,9 +245,9 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           </div>
         )}
 
-        <form onSubmit={handleFormSubmit} className="flex flex-col gap-6" noValidate>
+        <form onSubmit={handleFormSubmit} className="flex flex-col gap-4 sm:gap-6" noValidate>
           {/* Section A: Project Information */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1 border-b border-outline-variant pb-4">
               <h2 className="text-[16px] font-semibold text-on-surface">Project Information</h2>
               <p className="text-[12px] text-on-surface-variant">
@@ -307,7 +307,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           </section>
 
           {/* Section B: Inspection Location */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1 border-b border-outline-variant pb-4">
               <h2 className="text-[16px] font-semibold text-on-surface">
                 Where is the work located?
@@ -438,7 +438,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           </section>
 
           {/* Section C: Construction Details */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1 border-b border-outline-variant pb-4">
               <h2 className="text-[16px] font-semibold text-on-surface">Construction Details</h2>
               <p className="text-[12px] text-on-surface-variant">
@@ -496,7 +496,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           </section>
 
           {/* Section D: Upload Site Photos */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1 border-b border-outline-variant pb-4">
               <h2 className="text-[16px] font-semibold text-on-surface">Upload Site Photos</h2>
               <p className="text-[12px] text-on-surface-variant">
@@ -505,7 +505,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
               </p>
             </div>
 
-            <div className="border-2 border-dashed border-outline-variant rounded-xl bg-surface p-8 flex flex-col items-center justify-center text-center gap-2 hover:border-action transition-colors">
+            <div className="border-2 border-dashed border-outline-variant rounded-xl bg-surface p-5 sm:p-8 flex flex-col items-center justify-center text-center gap-2 hover:border-action transition-colors">
               <div className="w-12 h-12 rounded-full bg-info-container text-on-info-container flex items-center justify-center">
                 <span className="material-symbols-outlined text-2xl">cloud_upload</span>
               </div>
@@ -588,24 +588,24 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           )}
 
           {/* Section E: Submission Actions */}
-          <section className="flex flex-wrap items-center justify-between gap-4 pt-2 pb-6">
+          <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 pt-2 pb-6">
             <span className="text-[12px] text-on-surface-variant">
               Fields marked with <span className="text-error">*</span> are required for inspection
               scheduling.
             </span>
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleSaveDraft}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low cursor-pointer text-[14px] font-semibold"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low cursor-pointer text-[13px] sm:text-[14px] font-semibold"
               >
                 Save as Draft
               </button>
 
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-action text-on-action hover:bg-action-hover cursor-pointer text-[14px] font-semibold"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 rounded-lg bg-action text-on-action hover:bg-action-hover cursor-pointer text-[13px] sm:text-[14px] font-semibold"
               >
                 Submit RFI
               </button>
@@ -674,7 +674,7 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
           aria-modal="true"
           aria-label="RFI submitted successfully"
         >
-          <div className="rfi-modal-pop bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-md w-full p-7 flex flex-col items-center text-center gap-5 shadow-xl">
+          <div className="rfi-modal-pop bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-md w-full p-5 sm:p-7 flex flex-col items-center text-center gap-4 sm:gap-5 shadow-xl">
             <div className="relative flex items-center justify-center w-20 h-20">
               <span className="rfi-pulse-ring absolute inset-0 rounded-full bg-success/25" />
               <div className="w-20 h-20 rounded-full bg-success-container flex items-center justify-center">
@@ -712,14 +712,14 @@ export default function CreateRFIPage({ onCreateRFI }: CreateRFIPageProps) {
               </p>
             </div>
 
-            <div className="w-full bg-surface border border-outline-variant rounded-xl p-3.5 text-left flex flex-col gap-1 text-[12px]">
-              <div className="flex items-center justify-between">
-                <span className="text-on-surface-variant">Package &amp; Layer</span>
-                <span className="font-medium text-on-surface">{layer}</span>
+            <div className="w-full bg-surface border border-outline-variant rounded-xl p-3.5 text-left flex flex-col gap-1.5 text-[12px]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-on-surface-variant shrink-0">Package &amp; Layer</span>
+                <span className="font-medium text-on-surface text-right">{layer}</span>
               </div>
-              <div className="flex items-center justify-between tabular-nums">
-                <span className="text-on-surface-variant">Chainage Scope</span>
-                <span className="font-medium text-on-surface">
+              <div className="flex items-center justify-between gap-3 tabular-nums">
+                <span className="text-on-surface-variant shrink-0">Chainage Scope</span>
+                <span className="font-medium text-on-surface text-right">
                   {startChainage} → {endChainage} ({lengthMetres ?? 0} m)
                 </span>
               </div>

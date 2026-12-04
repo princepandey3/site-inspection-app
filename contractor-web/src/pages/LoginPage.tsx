@@ -51,7 +51,7 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
   return (
     <main className="min-h-screen grid grid-cols-1 lg:grid-cols-12">
       {/* Left Branding & Highway Construction Visual Panel */}
-      <section className="relative lg:col-span-6 bg-primary text-on-primary flex flex-col justify-between p-8 lg:p-12 overflow-hidden min-h-96">
+      <section className="relative lg:col-span-6 bg-primary text-on-primary flex flex-col justify-between p-5 sm:p-8 lg:p-12 overflow-hidden min-h-[210px] sm:min-h-[260px] lg:min-h-96">
         <img
           src={SITE_PHOTOS.hero}
           alt="Multi-lane highway overpass and concrete bridge under construction"
@@ -78,20 +78,20 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
         </header>
 
         {/* Bottom Left Value Proposition */}
-        <div className="relative z-10 flex flex-col gap-4 max-w-xl pt-12">
-          <h1 className="text-[28px] leading-[36px] lg:text-[36px] lg:leading-[44px] font-bold tracking-tight text-on-primary text-balance">
+        <div className="relative z-10 flex flex-col gap-2 sm:gap-4 max-w-xl pt-6 lg:pt-12">
+          <h1 className="text-[24px] leading-[30px] sm:text-[28px] sm:leading-[36px] lg:text-[36px] lg:leading-[44px] font-bold tracking-tight text-on-primary text-balance">
             Manage Your Site Inspections.
           </h1>
-          <p className="text-[16px] leading-[24px] text-primary-90 text-pretty max-w-lg">
+          <p className="text-[14px] leading-[20px] sm:text-[16px] sm:leading-[24px] text-primary-90 text-pretty max-w-lg">
             Submit inspection requests, track approvals and collaborate with your engineering team.
           </p>
         </div>
       </section>
 
       {/* Right Login Form Panel */}
-      <section className="lg:col-span-6 bg-surface flex flex-col justify-between p-6 sm:p-8 lg:p-10">
-        <div className="flex-1 flex items-center justify-center py-6">
-          <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-2xl p-8 sm:p-10 shadow-sm flex flex-col gap-8">
+      <section className="lg:col-span-6 bg-surface flex flex-col justify-between p-4 sm:p-8 lg:p-10">
+        <div className="flex-1 flex items-center justify-center py-2 sm:py-6">
+          <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 sm:p-8 lg:p-10 shadow-sm flex flex-col gap-6 sm:gap-8">
             {/* Panel Header */}
             <div className="flex flex-col gap-6">
               <div className="flex items-center gap-3">

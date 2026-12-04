@@ -8,6 +8,7 @@ import {
   TextInput,
   Alert,
   Image,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -68,6 +69,11 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
   const [deviceNow, setDeviceNow] = useState<Date>(() => new Date());
   const [gpsTimestamp, setGpsTimestamp] = useState<number | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState<{
+    uri: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
   const notesInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
@@ -387,7 +393,18 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
                     }
                     const photo = item as OfflinePhotoRecord;
                     return (
-                      <View key={photo.clientPhotoId} style={styles.photoThumbCard}>
+                      <TouchableOpacity
+                        key={photo.clientPhotoId}
+                        style={styles.photoThumbCard}
+                        activeOpacity={0.85}
+                        onPress={() =>
+                          setPreviewPhoto({
+                            uri: photo.localUri,
+                            title: photo.label,
+                            subtitle: photo.chainageTag,
+                          })
+                        }
+                      >
                         <Image
                           source={{ uri: photo.localUri }}
                           style={styles.photoPlaceholder}
@@ -408,7 +425,7 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
                             <Text style={styles.photoMetaText}>{photo.label}</Text>
                           </View>
                         </View>
-                      </View>
+                      </TouchableOpacity>
                     );
                   })}
                   {items.length === 1 && <View style={{ flex: 1 }} />}
@@ -618,6 +635,65 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
           <Text style={styles.continueBtnText}>Continue to Decision</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Full-Screen Photo Preview Modal */}
+      <Modal
+        visible={Boolean(previewPhoto)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewPhoto(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(11, 28, 48, 0.94)',
+            paddingHorizontal: 16,
+            paddingVertical: 36,
+            justifyContent: 'space-between',
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: '#ffffff' }} numberOfLines={1}>
+                {previewPhoto?.title}
+              </Text>
+              {previewPhoto?.subtitle && (
+                <Text style={{ fontSize: 12, color: '#fea619', marginTop: 2 }}>
+                  {previewPhoto.subtitle}
+                </Text>
+              )}
+            </View>
+            <TouchableOpacity
+              onPress={() => setPreviewPhoto(null)}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+              accessibilityLabel="Close photo preview"
+            >
+              <MaterialIcons name="close" size={24} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+          {previewPhoto && (
+            <Image
+              source={{ uri: previewPhoto.uri }}
+              style={{ flex: 1, width: '100%', marginVertical: 16 }}
+              resizeMode="contain"
+            />
+          )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

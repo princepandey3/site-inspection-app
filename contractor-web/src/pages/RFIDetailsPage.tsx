@@ -20,6 +20,89 @@ interface RFIDetailsPageProps {
 
 type PreviewState = 'Submitted' | 'Approved' | 'Rejected';
 
+function formatAuditValue(val: unknown): string {
+  if (val === null || val === undefined) return '—';
+  if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+    return String(val);
+  }
+  if (typeof val === 'object') {
+    return Object.entries(val as Record<string, unknown>)
+      .map(([k, v]) => `${k}: ${String(v ?? '—')}`)
+      .join(', ');
+  }
+  return String(val);
+}
+
+function renderInspectionFlags(inspection: BackendInspectionSummary | null) {
+  if (!inspection) return null;
+  const hasClockFlag = Boolean(inspection.clockSuspiciousFlag);
+  const hasLateFlag = Boolean(inspection.lateSyncFlag);
+  const hasTimePair = Boolean(inspection.deviceCapturedAt || inspection.serverReceivedAt);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      {inspection.gps?.outOfBoundsFlag && (
+        <div className="bg-warning-container border border-warning/30 rounded-lg p-3.5 flex flex-col gap-1">
+          <span className="text-[12px] font-semibold text-on-warning-container">
+            GPS Out-of-Range Flag ({inspection.gps.distanceFromTargetMeters} m &gt; 200 m)
+          </span>
+          {inspection.gps.deviationReason && (
+            <p className="text-[13px] text-on-warning-container">
+              Reason: {inspection.gps.deviationReason}
+            </p>
+          )}
+        </div>
+      )}
+
+      {(hasClockFlag || hasLateFlag) && (
+        <div className="bg-warning-container border border-warning/30 rounded-lg p-3.5 flex flex-col gap-1">
+          <div className="flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-base text-on-warning-container">
+              schedule_send
+            </span>
+            <span className="text-[12px] font-semibold text-on-warning-container">
+              Honest Times Audit Flag
+            </span>
+          </div>
+          {hasClockFlag && (
+            <p className="text-[13px] text-on-warning-container">
+              Suspicious device clock: captured {inspection.clockSkewMinutes ?? 0} min ahead of
+              server receive time.
+            </p>
+          )}
+          {hasLateFlag && (
+            <p className="text-[13px] text-on-warning-container">
+              Delayed offline sync: uploaded {inspection.syncDelayHours ?? 24}h (&gt;24h) after
+              field capture.
+            </p>
+          )}
+        </div>
+      )}
+
+      {hasTimePair && (
+        <div className="bg-surface border border-outline-variant rounded-lg px-3.5 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+          <div className="flex flex-col">
+            <span className="text-on-surface-variant font-medium">Phone Capture Time</span>
+            <span className="text-on-surface tabular-nums">
+              {inspection.deviceCapturedAt
+                ? new Date(inspection.deviceCapturedAt).toLocaleString()
+                : '—'}
+            </span>
+          </div>
+          <div className="flex flex-col">
+            <span className="text-on-surface-variant font-medium">Server Receive Time</span>
+            <span className="text-on-surface tabular-nums">
+              {inspection.serverReceivedAt
+                ? new Date(inspection.serverReceivedAt).toLocaleString()
+                : '—'}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProps) {
   const { id } = useParams<{ id: string }>();
   const baseRfi = rfis.find((item) => item.id === id) || {
@@ -433,18 +516,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                     </p>
                   </div>
 
-                  {latestInspection?.gps?.outOfBoundsFlag && (
-                    <div className="bg-warning-container border border-warning/30 rounded-lg p-3.5 flex flex-col gap-1">
-                      <span className="text-[12px] font-semibold text-on-warning-container">
-                        GPS Out-of-Range Flag ({latestInspection.gps.distanceFromTargetMeters} m &gt; 200 m)
-                      </span>
-                      {latestInspection.gps.deviationReason && (
-                        <p className="text-[13px] text-on-warning-container">
-                          Reason: {latestInspection.gps.deviationReason}
-                        </p>
-                      )}
-                    </div>
-                  )}
+                  {renderInspectionFlags(latestInspection)}
 
                   {latestInspection?.photos && latestInspection.photos.length > 0 && (
                     <div className="flex flex-col gap-2">
@@ -514,18 +586,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                     </p>
                   </div>
 
-                  {latestInspection?.gps?.outOfBoundsFlag && (
-                    <div className="bg-warning-container border border-warning/30 rounded-lg p-3.5 flex flex-col gap-1">
-                      <span className="text-[12px] font-semibold text-on-warning-container">
-                        GPS Out-of-Range Flag ({latestInspection.gps.distanceFromTargetMeters} m &gt; 200 m)
-                      </span>
-                      {latestInspection.gps.deviationReason && (
-                        <p className="text-[13px] text-on-warning-container">
-                          Reason: {latestInspection.gps.deviationReason}
-                        </p>
-                      )}
-                    </div>
-                  )}
+                  {renderInspectionFlags(latestInspection)}
 
                   <div className="flex flex-col gap-1">
                     <span className="text-[12px] font-medium text-on-surface-variant">
@@ -861,7 +922,7 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-md w-full p-6 flex flex-col gap-4 shadow-lg">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl max-w-lg w-full p-6 flex flex-col gap-4 shadow-lg">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <h3 className="text-[16px] font-semibold text-on-surface">RFI Activity History</h3>
               <button
@@ -872,18 +933,48 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                 <span className="material-symbols-outlined text-xl">close</span>
               </button>
             </div>
-            <div className="divide-y divide-outline-variant text-[13px] max-h-80 overflow-y-auto">
+            <div className="divide-y divide-outline-variant text-[13px] max-h-96 overflow-y-auto">
               {auditLogs.length > 0 ? (
                 auditLogs.map((log, idx) => (
-                  <div key={log._id || idx} className="py-2.5">
-                    <p className="font-semibold text-on-surface">{log.action}</p>
+                  <div key={log._id || idx} className="py-2.5 flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-on-surface">{log.action}</p>
+                      {log.field && (
+                        <span className="px-1.5 py-0.5 rounded bg-surface text-[11px] font-medium text-on-surface-variant">
+                          {log.field}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[12px] text-on-surface-variant">
                       {log.actorName} ({log.actorRole}) ·{' '}
                       {new Date(log.createdAt).toLocaleString()}
                     </p>
+                    {(log.oldValue !== undefined || log.newValue !== undefined) && (
+                      <div className="mt-1 rounded bg-surface border border-outline-variant px-2.5 py-1.5 text-[11px] text-on-surface flex flex-col gap-0.5">
+                        {log.oldValue !== undefined && (
+                          <span className="text-on-surface-variant">
+                            <strong className="font-semibold">Old:</strong>{' '}
+                            {formatAuditValue(log.oldValue)}
+                          </span>
+                        )}
+                        {log.newValue !== undefined && (
+                          <span className="text-on-surface">
+                            <strong className="font-semibold">New:</strong>{' '}
+                            {formatAuditValue(log.newValue)}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {typeof log.metadata?.resolutionMessage === 'string' && (
-                      <p className="text-[12px] text-warning mt-1 font-medium">
+                      <p className="text-[12px] text-warning mt-0.5 font-medium">
                         {log.metadata.resolutionMessage}
+                      </p>
+                    )}
+                    {(log.metadata?.clockSuspiciousFlag === true ||
+                      log.metadata?.lateSyncFlag === true) && (
+                      <p className="text-[11px] text-on-warning-container bg-warning-container rounded px-2 py-1 mt-0.5 font-medium">
+                        {log.metadata?.clockSuspiciousFlag ? 'Clock Suspicious Flag • ' : ''}
+                        {log.metadata?.lateSyncFlag ? 'Late Sync (>24h) Flag' : ''}
                       </p>
                     )}
                   </div>

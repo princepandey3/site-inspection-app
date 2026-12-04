@@ -129,7 +129,9 @@ export interface BackendInspectionSummary {
   serverReceivedAt?: string;
   deviceCapturedAt?: string;
   clockSuspiciousFlag?: boolean;
+  clockSkewMinutes?: number;
   lateSyncFlag?: boolean;
+  syncDelayHours?: number;
   gps?: {
     lat: number;
     lng: number;

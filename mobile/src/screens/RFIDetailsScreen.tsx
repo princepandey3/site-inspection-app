@@ -52,6 +52,59 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
 
   const rfi = liveRfi;
   const contractorPhotos = rfi.contractorPhotos ?? [];
+  const engineerPhotos = rfi.engineerPhotos ?? [];
+
+  const renderPhotoCarousel = (
+    items: Array<{
+      clientPhotoId: string;
+      url: string;
+      title: string;
+      filename: string;
+      chainageTag?: string;
+    }>
+  ) => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.photosRail}
+    >
+      {items.map((photo) => (
+        <TouchableOpacity
+          key={photo.clientPhotoId}
+          style={styles.photoCard}
+          activeOpacity={0.85}
+          onPress={() =>
+            setPreviewPhoto({
+              url: photo.url,
+              title: photo.title,
+              subtitle: photo.chainageTag || rfi.chainage,
+            })
+          }
+        >
+          <View style={styles.photoThumb}>
+            <Image
+              source={{ uri: photo.url }}
+              style={styles.photoImg}
+              resizeMode="cover"
+            />
+            <View style={styles.chainagePill}>
+              <Text style={styles.chainagePillText}>
+                {photo.chainageTag || rfi.chainage}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.photoInfo}>
+            <Text style={styles.photoTitle} numberOfLines={1}>
+              {photo.title}
+            </Text>
+            <Text style={styles.photoSub} numberOfLines={1}>
+              {photo.filename}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
@@ -184,49 +237,40 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
               No contractor photos were attached to this RFI.
             </Text>
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.photosRail}
-            >
-              {contractorPhotos.map((photo) => (
-                <TouchableOpacity
-                  key={photo.clientPhotoId}
-                  style={styles.photoCard}
-                  activeOpacity={0.85}
-                  onPress={() =>
-                    setPreviewPhoto({
-                      url: photo.url,
-                      title: photo.caption || photo.filename,
-                      subtitle: photo.chainageTag || rfi.chainage,
-                    })
-                  }
-                >
-                  <View style={styles.photoThumb}>
-                    <Image
-                      source={{ uri: photo.url }}
-                      style={styles.photoImg}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.chainagePill}>
-                      <Text style={styles.chainagePillText}>
-                        {photo.chainageTag || rfi.chainage}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.photoInfo}>
-                    <Text style={styles.photoTitle} numberOfLines={1}>
-                      {photo.caption || photo.filename}
-                    </Text>
-                    <Text style={styles.photoSub} numberOfLines={1}>
-                      {photo.filename}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            renderPhotoCarousel(
+              contractorPhotos.map((p) => ({
+                clientPhotoId: p.clientPhotoId,
+                url: p.url,
+                title: p.caption || p.filename,
+                filename: p.filename,
+                chainageTag: p.chainageTag,
+              }))
+            )
           )}
         </View>
+
+        {/* Engineer Inspection Photos Carousel Section */}
+        {engineerPhotos.length > 0 && (
+          <View style={styles.card}>
+            <View style={styles.photosHeader}>
+              <View style={styles.photosTitleRow}>
+                <MaterialIcons name="verified" size={20} color="#009668" />
+                <Text style={styles.cardHeading}>
+                  Engineer Photos ({engineerPhotos.length})
+                </Text>
+              </View>
+            </View>
+            {renderPhotoCarousel(
+              engineerPhotos.map((p) => ({
+                clientPhotoId: p.clientPhotoId,
+                url: p.url,
+                title: p.label || p.filename,
+                filename: p.filename,
+                chainageTag: p.chainageTag,
+              }))
+            )}
+          </View>
+        )}
 
         {/* Verification Details Card */}
         <View style={[styles.card, { gap: 10 }]}>

@@ -228,6 +228,20 @@ export async function loadInspectionDraft(rfiId: string): Promise<InspectionDraf
   return raw ? (JSON.parse(raw) as InspectionDraft) : null;
 }
 
+export async function clearInspectionDraft(rfiId: string): Promise<void> {
+  await AsyncStorage.removeItem(`${STORAGE_KEYS.DRAFTS_PREFIX}${rfiId}`).catch(() => {});
+}
+
+export function localPhotoExists(uri: string): boolean {
+  if (!uri) return false;
+  if (!uri.startsWith('file://')) return true;
+  try {
+    return new File(uri).exists;
+  } catch {
+    return false;
+  }
+}
+
 export async function loadSyncQueue(): Promise<OfflineSyncInspectionPayload[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEYS.SYNC_QUEUE);
   return raw ? (JSON.parse(raw) as OfflineSyncInspectionPayload[]) : [];

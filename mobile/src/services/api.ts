@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File } from 'expo-file-system';
 import { uploadAsync, FileSystemUploadType } from 'expo-file-system/legacy';
-import type { ContractorPhotoItem, RFIItem } from '../data/mockData';
+import type { ContractorPhotoItem, EngineerPhotoItem, RFIItem } from '../data/mockData';
 import {
   STORAGE_KEYS,
   type OfflineSyncInspectionPayload,
@@ -131,16 +131,34 @@ export async function fetchMobileRFIDetail(rfiCode: string): Promise<RFIItem | n
   const data = await mobileFetch<{
     rfi: Record<string, unknown>;
     conflictResolution?: string | null;
-    latestInspection?: { rejectionReason?: string; conflictResolution?: string } | null;
+    latestInspection?: {
+      notes?: string;
+      rejectionReason?: string;
+      conflictResolution?: string;
+      photos?: Array<Record<string, unknown>>;
+    } | null;
   }>(`/rfis/${encodeURIComponent(rfiCode)}`);
   if (!data.rfi) return null;
   const mapped = mapBackendRfiToMobile(data.rfi);
   const conflictNote =
     data.conflictResolution || data.latestInspection?.conflictResolution || undefined;
+  const rawEngPhotos = Array.isArray(data.latestInspection?.photos)
+    ? data.latestInspection!.photos!
+    : [];
+  const engineerPhotos: EngineerPhotoItem[] = rawEngPhotos.map((p, idx) => ({
+    clientPhotoId: String(p.clientPhotoId || `ephoto-${idx}`),
+    filename: String(p.filename || `inspection_${idx + 1}.jpg`),
+    url: resolveMobileAssetUrl(String(p.url || '')),
+    chainageTag: p.chainageTag ? String(p.chainageTag) : undefined,
+    label: p.label ? String(p.label) : undefined,
+    uploadedAt: p.uploadedAt ? String(p.uploadedAt) : undefined,
+  }));
   return {
     ...mapped,
     conflictResolution: conflictNote,
     rejectionReason: data.latestInspection?.rejectionReason || undefined,
+    inspectionNotes: data.latestInspection?.notes || undefined,
+    engineerPhotos,
   };
 }
 

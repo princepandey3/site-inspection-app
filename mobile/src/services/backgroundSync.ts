@@ -4,6 +4,7 @@ import * as Network from 'expo-network';
 import {
   appendSyncHistory,
   cleanupSyncedPhotos,
+  clearInspectionDraft,
   loadPreferences,
   loadSyncQueue,
   saveSyncQueue,
@@ -49,6 +50,7 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
       try {
         const res = await syncSingleInspection(item);
         cleanupSyncedPhotos(item.photos);
+        await clearInspectionDraft(item.rfiCode);
         syncedCount += 1;
         if (res.conflictResolution) {
           const labeled = `[${item.rfiCode}] ${res.conflictResolution}`;

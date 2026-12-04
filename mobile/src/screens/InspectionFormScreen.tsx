@@ -21,17 +21,38 @@ import { useInspectionStore } from '../context/InspectionContext';
 import {
   compressAndSavePhotoToDisk,
   loadInspectionDraft,
+  localPhotoExists,
   OfflinePhotoRecord,
   saveInspectionDraft,
 } from '../services/offlineStore';
+import { fetchMobileRFIDetail } from '../services/api';
+import type { EngineerPhotoItem } from '../data/mockData';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InspectionForm'>;
 
 const DEFAULT_PHOTOS: OfflinePhotoRecord[] = [];
 
+function mapRemoteEngineerPhotos(
+  remotePhotos: EngineerPhotoItem[],
+  fallbackChainage?: string
+): OfflinePhotoRecord[] {
+  return remotePhotos
+    .filter((rp) => Boolean(rp.url))
+    .map((rp) => ({
+      clientPhotoId: rp.clientPhotoId,
+      localUri: rp.url,
+      filename: rp.filename,
+      chainageTag: rp.chainageTag || fallbackChainage || '',
+      timeLabel: rp.uploadedAt
+        ? new Date(rp.uploadedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Synced',
+      label: rp.label || 'Site Capture',
+    }));
+}
+
 export default function InspectionFormScreen({ route, navigation }: Props) {
   const { rfiId } = route.params;
-  const { rfis, storageInfo } = useInspectionStore();
+  const { rfis, storageInfo, isOnline } = useInspectionStore();
   const rfi = rfis.find((item) => item.id === rfiId);
 
   const [photos, setPhotos] = useState<OfflinePhotoRecord[]>(DEFAULT_PHOTOS);
@@ -92,16 +113,51 @@ export default function InspectionFormScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     let active = true;
-    loadInspectionDraft(rfiId).then((draft) => {
-      if (!active || !draft) return;
-      if (draft.photos.length > 0) setPhotos(draft.photos);
-      if (draft.notes) setNotes(draft.notes);
-      if (draft.gps) setGps(draft.gps);
-    });
+    (async () => {
+      const [draft, remoteDetail] = await Promise.all([
+        loadInspectionDraft(rfiId),
+        isOnline ? fetchMobileRFIDetail(rfiId).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (!active) return;
+
+      const remotePhotos = remoteDetail?.engineerPhotos ?? [];
+      const remoteById = new Map(remotePhotos.map((p) => [p.clientPhotoId, p]));
+
+      if (draft) {
+        if (draft.notes) setNotes(draft.notes);
+        if (draft.gps) setGps(draft.gps);
+
+        if (draft.photos.length > 0) {
+          const recovered: OfflinePhotoRecord[] = [];
+          for (const p of draft.photos) {
+            if (localPhotoExists(p.localUri)) {
+              recovered.push(p);
+            } else {
+              const match = remoteById.get(p.clientPhotoId);
+              if (match?.url) {
+                recovered.push({ ...p, localUri: match.url });
+              }
+            }
+          }
+          if (recovered.length > 0) {
+            setPhotos(recovered);
+          } else if (remotePhotos.length > 0) {
+            setPhotos(mapRemoteEngineerPhotos(remotePhotos, rfi?.chainage));
+          }
+        } else if (remotePhotos.length > 0) {
+          setPhotos(mapRemoteEngineerPhotos(remotePhotos, rfi?.chainage));
+        }
+      } else if (remoteDetail) {
+        if (remoteDetail.inspectionNotes) setNotes(remoteDetail.inspectionNotes);
+        if (remotePhotos.length > 0) {
+          setPhotos(mapRemoteEngineerPhotos(remotePhotos, rfi?.chainage));
+        }
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [rfiId]);
+  }, [rfiId, isOnline, rfi?.chainage]);
 
   const persistDraft = async (
     nextNotes = notes,

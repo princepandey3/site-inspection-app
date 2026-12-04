@@ -9,6 +9,7 @@ import {
   STORAGE_KEYS,
   appendSyncHistory,
   cleanupSyncedPhotos,
+  clearInspectionDraft,
   enqueueOfflineInspection,
   getDetailedStorageUsage,
   getStorageHealth,
@@ -149,6 +150,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
           try {
             const res = await syncSingleInspection(item);
             cleanupSyncedPhotos(item.photos);
+            await clearInspectionDraft(item.rfiCode);
             syncedCount += 1;
             if (res.conflictResolution) {
               const labeled = `[${item.rfiCode}] ${res.conflictResolution}`;

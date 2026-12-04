@@ -14,6 +14,15 @@ export interface ContractorPhotoItem {
   chainageTag?: string;
 }
 
+export interface EngineerPhotoItem {
+  clientPhotoId: string;
+  filename: string;
+  url: string;
+  chainageTag?: string;
+  label?: string;
+  uploadedAt?: string;
+}
+
 export interface RFIItem {
   id: string;
   title: string;
@@ -33,7 +42,9 @@ export interface RFIItem {
   targetLng?: number;
   conflictResolution?: string;
   rejectionReason?: string;
+  inspectionNotes?: string;
   contractorPhotos?: ContractorPhotoItem[];
+  engineerPhotos?: EngineerPhotoItem[];
 }
 
 export interface SyncItem {

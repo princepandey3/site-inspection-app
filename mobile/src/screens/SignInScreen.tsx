@@ -11,7 +11,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as LocalAuthentication from 'expo-local-authentication';
 import { RootStackParamList } from '../navigation/types';
 import { spacing } from '../theme/theme';
 import { useInspectionStore } from '../context/InspectionContext';
@@ -46,29 +45,6 @@ export default function SignInScreen({ navigation }: Props) {
     }
   };
 
-  const handleBiometricSignIn = async () => {
-    try {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const enrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!hasHardware || !enrolled) {
-        Alert.alert(
-          'Biometrics Unavailable',
-          'Set up fingerprint or Face ID in your phone settings first, or sign in with email and password.'
-        );
-        return;
-      }
-
-      const authRes = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Verify identity to unlock SiteInspect',
-        cancelLabel: 'Cancel',
-      });
-      if (!authRes.success) return;
-      await handleSignIn();
-    } catch {
-      Alert.alert('Biometric Error', 'Unable to verify fingerprint. Please sign in with password.');
-    }
-  };
-
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       {/* Header */}
@@ -78,9 +54,6 @@ export default function SignInScreen({ navigation }: Props) {
             <MaterialIcons name="arrow-back" size={22} color="#0b1c30" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Sign In</Text>
-        </View>
-        <View style={styles.avatarCircle}>
-          <MaterialIcons name="person" size={18} color="#ffffff" />
         </View>
       </View>
 
@@ -180,18 +153,6 @@ export default function SignInScreen({ navigation }: Props) {
         >
           <Text style={styles.primaryBtnText}>{submitting ? 'Signing In...' : 'Sign In'}</Text>
           <MaterialIcons name="arrow-forward" size={20} color="#fea619" />
-        </TouchableOpacity>
-
-        {/* Quick Auth */}
-        <View style={styles.dividerRow}>
-          <View style={styles.divider} />
-          <Text style={styles.dividerText}>OR QUICKLY AUTHENTICATE</Text>
-          <View style={styles.divider} />
-        </View>
-
-        <TouchableOpacity style={styles.bioBtn} onPress={handleBiometricSignIn} activeOpacity={0.8}>
-          <MaterialIcons name="fingerprint" size={22} color="#855300" />
-          <Text style={styles.bioBtnText}>Sign in with Biometrics / Face ID</Text>
         </TouchableOpacity>
 
         <View style={styles.syncPillWrap}>

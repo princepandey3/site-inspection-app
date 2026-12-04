@@ -16,7 +16,6 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as LocalAuthentication from 'expo-local-authentication';
 import Constants from 'expo-constants';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { spacing } from '../theme/theme';
@@ -88,32 +87,6 @@ export default function ProfileScreen({ navigation }: Props) {
     Math.min(25, (storageInfo.mediaBytes / totalDiskBytes) * 100)
   );
   const osOtherPct = Math.max(0, Math.min(90, (usedOtherBytes / totalDiskBytes) * 100));
-
-  const handleToggleBiometric = async (enabled: boolean) => {
-    if (!enabled) {
-      await updatePreferences({ biometricLock: false });
-      return;
-    }
-    try {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const enrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!hasHardware || !enrolled) {
-        Alert.alert(
-          'Biometrics Unavailable',
-          'No fingerprint or face unlock is enrolled on this device.'
-        );
-        return;
-      }
-      const res = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Verify fingerprint to enable biometric unlock',
-      });
-      if (res.success) {
-        await updatePreferences({ biometricLock: true });
-      }
-    } catch {
-      Alert.alert('Biometric Error', 'Could not enable biometric terminal unlock.');
-    }
-  };
 
   const handleCycleInterval = async () => {
     const order: Array<15 | 30 | 60> = [15, 30, 60];
@@ -368,23 +341,6 @@ export default function ProfileScreen({ navigation }: Props) {
           </View>
 
           <View style={styles.listCard}>
-            <View style={styles.settingRow}>
-              <View style={styles.iconSettingLeft}>
-                <MaterialIcons name="fingerprint" size={22} color="#45464d" />
-                <View style={styles.settingTextCol}>
-                  <Text style={styles.settingTitle}>Biometric Terminal Unlock</Text>
-                  <Text style={styles.settingSub}>Fingerprint / Face ID sign-in protection</Text>
-                </View>
-              </View>
-              <Switch
-                value={preferences.biometricLock}
-                onValueChange={handleToggleBiometric}
-                trackColor={{ false: '#dce9ff', true: '#131b2e' }}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
             <View style={styles.settingRow}>
               <View style={styles.iconSettingLeft}>
                 <MaterialIcons name="notifications-active" size={22} color="#45464d" />

@@ -17,7 +17,6 @@ export interface AppPreferences {
   autoSync: boolean;
   wifiOnly: boolean;
   syncIntervalMinutes: 15 | 30 | 60;
-  biometricLock: boolean;
   conflictNotifications: boolean;
   gnssThresholdMeters: 5 | 10 | 25;
 }
@@ -26,7 +25,6 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   autoSync: true,
   wifiOnly: false,
   syncIntervalMinutes: 15,
-  biometricLock: false,
   conflictNotifications: true,
   gnssThresholdMeters: 10,
 };

@@ -7,8 +7,10 @@ import {
   TouchableOpacity,
   Modal,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
@@ -20,6 +22,40 @@ import { USER_PROFILE } from '../data/mockData';
 import { useInspectionStore } from '../context/InspectionContext';
 
 const MOBILE_READ_NOTIFS_KEY = '@siteinspect/mobile_read_notifs';
+
+const parseChainageRangeMetres = (chainageText: string): [number, number] | null => {
+  const matches = [...chainageText.matchAll(/(\d+)\+(\d{1,3})/g)];
+  if (matches.length === 0) return null;
+  const values = matches.map((m) => Number(m[1]) * 1000 + Number(m[2]));
+  return [Math.min(...values), Math.max(...values)];
+};
+
+const formatChainageKm = (metres: number): string => {
+  const km = Math.floor(metres / 1000);
+  const rem = Math.round(metres % 1000);
+  return `KM ${String(km).padStart(2, '0')}+${String(rem).padStart(3, '0')}`;
+};
+
+const haversineMetres = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
+const formatGpsDistance = (metres: number): string =>
+  metres >= 1000 ? `${(metres / 1000).toFixed(2)} km away` : `${Math.round(metres)} m away`;
+
+const getCorridorStatusColor = (status: string): string => {
+  if (status === 'Overdue' || status === 'Rejected') return '#ba1a1a';
+  if (status === 'Submitted' || status === 'Pending') return '#d97706';
+  if (status === 'Inspected') return '#1d4ed8';
+  return '#047857';
+};
 
 interface DashboardNotification {
   id: string;
@@ -41,6 +77,10 @@ export default function DashboardScreen({ navigation }: Props) {
   const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced' | 'complete'>('idle');
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
+  const [corridorMapOpen, setCorridorMapOpen] = useState(false);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [selectedCorridorRfiId, setSelectedCorridorRfiId] = useState<string | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(MOBILE_READ_NOTIFS_KEY)
@@ -124,6 +164,102 @@ export default function DashboardScreen({ navigation }: Props) {
     }, 1500);
   };
 
+  const corridorSummary = useMemo(() => {
+    const projectNames = Array.from(
+      new Set(rfis.map((r) => r.projectName?.trim()).filter((p): p is string => Boolean(p)))
+    );
+    const projectSubtitle =
+      projectNames.length > 0 ? projectNames.join(' • ') : USER_PROFILE.project;
+
+    const parsedEntries = rfis.map((rfi) => {
+      const range = parseChainageRangeMetres(rfi.chainage || '');
+      return {
+        rfi,
+        startM: range ? range[0] : null,
+        endM: range ? range[1] : null,
+        midM: range ? (range[0] + range[1]) / 2 : null,
+      };
+    });
+
+    const validStarts = parsedEntries
+      .map((e) => e.startM)
+      .filter((v): v is number => v !== null);
+    const validEnds = parsedEntries
+      .map((e) => e.endM)
+      .filter((v): v is number => v !== null);
+
+    let minM: number | null = validStarts.length > 0 ? Math.min(...validStarts) : null;
+    let maxM: number | null = validEnds.length > 0 ? Math.max(...validEnds) : null;
+
+    let rangeLabel = USER_PROFILE.corridor;
+    if (minM !== null && maxM !== null) {
+      rangeLabel =
+        minM === maxM
+          ? formatChainageKm(minM)
+          : `${formatChainageKm(minM)} to ${formatChainageKm(maxM)}`;
+    } else if (rfis.length > 0) {
+      rangeLabel = rfis[0].chainage;
+    }
+
+    const sorted = [...parsedEntries].sort((a, b) => {
+      if (a.midM !== null && b.midM !== null) return a.midM - b.midM;
+      if (a.midM !== null) return -1;
+      if (b.midM !== null) return 1;
+      return a.rfi.id.localeCompare(b.rfi.id);
+    });
+
+    const span = minM !== null && maxM !== null ? maxM - minM : 0;
+    const nodes = sorted.map((entry, idx) => {
+      let percent = 50;
+      if (entry.midM !== null && minM !== null && maxM !== null) {
+        percent =
+          span === 0
+            ? 50
+            : Math.min(93, Math.max(7, ((entry.midM - minM) / span) * 86 + 7));
+      } else if (sorted.length > 1) {
+        percent = Math.min(93, Math.max(7, (idx / (sorted.length - 1)) * 86 + 7));
+      }
+      return {
+        rfi: entry.rfi,
+        percent,
+      };
+    });
+
+    return {
+      projectSubtitle,
+      rangeLabel,
+      startLabel: minM !== null ? formatChainageKm(minM) : 'Start',
+      endLabel: maxM !== null ? formatChainageKm(maxM) : 'End',
+      nodes,
+    };
+  }, [rfis]);
+
+  const handleLocateMe = async () => {
+    if (locatingGps) return;
+    setLocatingGps(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Location Permission',
+          'Allow location permission to compute offline GPS distance to your assigned RFIs.'
+        );
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+    } catch {
+      Alert.alert(
+        'GPS Unavailable',
+        'Could not obtain a GPS fix right now. Corridor chainages still work 100% offline.'
+      );
+    } finally {
+      setLocatingGps(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -131,7 +267,9 @@ export default function DashboardScreen({ navigation }: Props) {
         <View style={styles.topHeader}>
           <View style={{ flex: 1 }}>
             <Text style={styles.greeting}>Hi, {firstName}</Text>
-            <Text style={styles.projectSub}>{USER_PROFILE.project}</Text>
+            <Text style={styles.projectSub} numberOfLines={1}>
+              {corridorSummary.projectSubtitle}
+            </Text>
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity
@@ -291,14 +429,18 @@ export default function DashboardScreen({ navigation }: Props) {
             <View style={styles.corridorIconBox}>
               <MaterialIcons name="route" size={20} color="#131b2e" />
             </View>
-            <View>
-              <Text style={styles.corridorLabel}>Active Corridor</Text>
-              <Text style={styles.corridorValue}>{USER_PROFILE.corridor}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.corridorLabel}>
+                Active Corridor ({rfis.length} RFI{rfis.length === 1 ? '' : 's'})
+              </Text>
+              <Text style={styles.corridorValue} numberOfLines={1}>
+                {corridorSummary.rangeLabel}
+              </Text>
             </View>
           </View>
           <TouchableOpacity
             style={styles.viewMapBtn}
-            onPress={() => Alert.alert('Active Corridor', USER_PROFILE.corridor)}
+            onPress={() => setCorridorMapOpen(true)}
           >
             <Text style={styles.viewMapText}>View Map</Text>
             <MaterialIcons name="chevron-right" size={16} color="#0b1c30" />
@@ -535,6 +677,325 @@ export default function DashboardScreen({ navigation }: Props) {
           </View>
         </View>
       </Modal>
+
+      {/* Offline Active Corridor Map Modal */}
+      <Modal
+        visible={corridorMapOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCorridorMapOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(11,28,48,0.55)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#ffffff',
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              padding: spacing.lg,
+              maxHeight: '88%',
+              gap: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#0b1c30' }}>
+                    Corridor Schematic
+                  </Text>
+                  <View
+                    style={{
+                      backgroundColor: '#d1fae5',
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#065f46' }}>
+                      OFFLINE READY
+                    </Text>
+                  </View>
+                </View>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#45464d', marginTop: 2 }}>
+                  {corridorSummary.rangeLabel}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setCorridorMapOpen(false)}
+                style={{ padding: 4 }}
+              >
+                <MaterialIcons name="close" size={22} color="#0b1c30" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Offline Schematic Road Plot */}
+            <View
+              style={{
+                backgroundColor: '#eff4ff',
+                borderRadius: 12,
+                padding: 12,
+                gap: 10,
+                borderWidth: 1,
+                borderColor: '#dbe5f7',
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#0b1c30' }}>
+                  {corridorSummary.startLabel}
+                </Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#0b1c30' }}>
+                  {corridorSummary.endLabel}
+                </Text>
+              </View>
+
+              <View style={{ height: 48, justifyContent: 'center', position: 'relative' }}>
+                <View
+                  style={{
+                    height: 16,
+                    borderRadius: 8,
+                    backgroundColor: '#1e293b',
+                    justifyContent: 'center',
+                    paddingHorizontal: 8,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    {Array.from({ length: 12 }).map((_, idx) => (
+                      <View
+                        key={idx}
+                        style={{
+                          width: 10,
+                          height: 2,
+                          borderRadius: 1,
+                          backgroundColor: '#cbd5e1',
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+
+                {corridorSummary.nodes.map(({ rfi, percent }) => {
+                  const color = getCorridorStatusColor(rfi.status);
+                  const isSelected = selectedCorridorRfiId === rfi.id;
+                  return (
+                    <TouchableOpacity
+                      key={rfi.id}
+                      onPress={() => setSelectedCorridorRfiId(rfi.id)}
+                      style={{
+                        position: 'absolute',
+                        left: `${percent}%`,
+                        marginLeft: -12,
+                        top: 12,
+                        width: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        backgroundColor: color,
+                        borderWidth: isSelected ? 3 : 2,
+                        borderColor: isSelected ? '#0b1c30' : '#ffffff',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        elevation: 3,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: '#ffffff',
+                        }}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Legend + GPS Locate Button */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  {[
+                    { label: 'Overdue', color: '#ba1a1a' },
+                    { label: 'Pending', color: '#d97706' },
+                    { label: 'Inspected', color: '#1d4ed8' },
+                    { label: 'Approved', color: '#047857' },
+                  ].map((item) => (
+                    <View
+                      key={item.label}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                    >
+                      <View
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: item.color,
+                        }}
+                      />
+                      <Text style={{ fontSize: 10, fontWeight: '600', color: '#45464d' }}>
+                        {item.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+
+                <TouchableOpacity
+                  onPress={handleLocateMe}
+                  disabled={locatingGps}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    backgroundColor: '#0b1c30',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 8,
+                  }}
+                >
+                  {locatingGps ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <MaterialIcons name="my-location" size={14} color="#ffffff" />
+                  )}
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>
+                    {userCoords ? 'Refresh GPS' : 'Locate Me (Offline GPS)'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {userCoords && (
+                <Text style={{ fontSize: 11, fontWeight: '600', color: '#0b1c30' }}>
+                  Current GPS: {userCoords.lat.toFixed(5)}, {userCoords.lng.toFixed(5)}
+                </Text>
+              )}
+            </View>
+
+            {/* Ordered Corridor RFI List */}
+            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
+              {corridorSummary.nodes.length === 0 ? (
+                <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 14, color: '#45464d' }}>
+                    No assigned RFIs in this corridor yet.
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ gap: 8, paddingBottom: 8 }}>
+                  {corridorSummary.nodes.map(({ rfi }) => {
+                    const statusColor = getCorridorStatusColor(rfi.status);
+                    const isSelected = selectedCorridorRfiId === rfi.id;
+                    const canInspect =
+                      rfi.status === 'Pending' ||
+                      rfi.status === 'Submitted' ||
+                      rfi.status === 'Overdue';
+                    const distanceMetres =
+                      userCoords && rfi.targetLat != null && rfi.targetLng != null
+                        ? haversineMetres(
+                            userCoords.lat,
+                            userCoords.lng,
+                            rfi.targetLat,
+                            rfi.targetLng
+                          )
+                        : null;
+
+                    return (
+                      <TouchableOpacity
+                        key={rfi.id}
+                        activeOpacity={0.85}
+                        onPress={() => setSelectedCorridorRfiId(rfi.id)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          padding: 12,
+                          borderRadius: 10,
+                          backgroundColor: isSelected ? '#e5eeff' : '#f8fafc',
+                          borderWidth: isSelected ? 1.5 : 1,
+                          borderColor: isSelected ? '#0b1c30' : '#e2e8f0',
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: 3 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <View
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: 4,
+                                backgroundColor: statusColor,
+                              }}
+                            />
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0b1c30' }}>
+                              {rfi.id}
+                            </Text>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: statusColor }}>
+                              • {rfi.status}
+                            </Text>
+                          </View>
+                          <Text
+                            style={{ fontSize: 14, fontWeight: '700', color: '#0b1c30' }}
+                            numberOfLines={1}
+                          >
+                            {rfi.title || rfi.section}
+                          </Text>
+                          <Text style={{ fontSize: 12, fontWeight: '600', color: '#45464d' }}>
+                            {rfi.chainage}
+                            {rfi.targetLat != null && rfi.targetLng != null
+                              ? ` • GPS ${rfi.targetLat.toFixed(4)}, ${rfi.targetLng.toFixed(4)}`
+                              : ''}
+                          </Text>
+                          {distanceMetres !== null && (
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: '#047857' }}>
+                              {formatGpsDistance(distanceMetres)}
+                            </Text>
+                          )}
+                        </View>
+
+                        <TouchableOpacity
+                          onPress={() => {
+                            setCorridorMapOpen(false);
+                            if (canInspect) {
+                              navigation.navigate('InspectionForm', { rfiId: rfi.id });
+                            } else {
+                              navigation.navigate('RFIDetails', { rfiId: rfi.id });
+                            }
+                          }}
+                          style={{
+                            backgroundColor: canInspect ? '#131b2e' : '#e5eeff',
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: 8,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: canInspect ? '#ffffff' : '#0b1c30',
+                            }}
+                          >
+                            {canInspect ? 'Inspect' : 'Details'}
+                          </Text>
+                        </TouchableOpacity>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -702,13 +1163,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 1,
   },
-  corridorLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  corridorLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   corridorIconBox: {
     width: 36,
     height: 36,

@@ -115,13 +115,17 @@ export interface BackendAuditLog {
   field?: string;
   oldValue?: unknown;
   newValue?: unknown;
+  metadata?: Record<string, unknown>;
 }
 
 export interface BackendInspectionSummary {
   _id?: string;
+  inspectorName?: string;
   decision: 'Approved' | 'Rejected';
   rejectionReason?: string;
   notes?: string;
+  conflictDetected?: boolean;
+  conflictResolution?: string;
   serverReceivedAt?: string;
   deviceCapturedAt?: string;
   clockSuspiciousFlag?: boolean;
@@ -191,21 +195,27 @@ export async function uploadRFIPhotoOnBackend(
 
 export async function fetchRFIDetailsFromBackend(idOrCode: string): Promise<{
   rfi: ContractorRFI;
+  version: number;
   closedPermanently: boolean;
   resubmissionCount: number;
+  conflictResolution: string | null;
   contractorPhotos: BackendContractorPhoto[];
   latestInspection: BackendInspectionSummary | null;
   auditLogs: BackendAuditLog[];
 }> {
   const data = await apiFetch<{
     rfi: Record<string, unknown>;
+    conflictResolution?: string | null;
     latestInspection: BackendInspectionSummary | null;
     auditLogs: BackendAuditLog[];
   }>(`/rfis/${encodeURIComponent(idOrCode)}`);
   return {
     rfi: mapBackendRfi(data.rfi),
+    version: Number(data.rfi.version || 1),
     closedPermanently: Boolean(data.rfi.closedPermanently),
     resubmissionCount: Number(data.rfi.resubmissionCount || 0),
+    conflictResolution:
+      data.conflictResolution || data.latestInspection?.conflictResolution || null,
     contractorPhotos: Array.isArray(data.rfi.contractorPhotos)
       ? (data.rfi.contractorPhotos as BackendContractorPhoto[])
       : [],

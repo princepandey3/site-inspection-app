@@ -317,6 +317,68 @@ describe('SiteInspect Backend Assignment Suite', () => {
     });
     expect(versionMismatch.conflictDetected).toBe(true);
     expect(versionMismatch.resolutionCode).toBe('CONTRACTOR_EDITED_OFFLINE');
+
+    // Combined conflict: concurrent approval + contractor edit version mismatch preserves both notes
+    const combined = resolveInspectionConflict({
+      currentRfiStatus: 'Rejected',
+      currentRfiVersion: 3,
+      clientRfiVersion: 1,
+      incomingDecision: 'Approved',
+    });
+    expect(combined.conflictDetected).toBe(true);
+    expect(combined.resolutionCode).toBe('REJECTION_PRESERVED');
+    expect(combined.resolutionMessage).toContain('contractor edit (v1 -> v3)');
+
+    // Reverse live sync: Rejected first by eng1, then offline Approval synced by eng2 -> Rejection inspection remains activeInspectionId
+    const revCreate = await request(app)
+      .post('/api/rfis')
+      .set('Authorization', `Bearer ${contractorToken}`)
+      .send({
+        projectName: 'NH-44 Corridor',
+        packageName: 'NH-44 Pkg 2',
+        chainageFrom: '6+000',
+        chainageTo: '6+500',
+        layer: 'GSB',
+        description: 'GSB ready',
+        status: 'Submitted',
+      });
+    const revCode = revCreate.body.rfi.rfiCode;
+
+    await request(app)
+      .post('/api/sync/inspections')
+      .set('Authorization', `Bearer ${engineer1Token}`)
+      .send({
+        clientInspectionId: 'rev-eng1-reject',
+        rfiCode: revCode,
+        clientRfiVersion: 1,
+        decision: 'Rejected',
+        rejectionReason: 'Layer thickness short by 25mm',
+        deviceCapturedAt: new Date().toISOString(),
+        gps: { lat: 28.6139, lng: 77.209 },
+      });
+
+    const lateApprove = await request(app)
+      .post('/api/sync/inspections')
+      .set('Authorization', `Bearer ${engineer2Token}`)
+      .send({
+        clientInspectionId: 'rev-eng2-approve',
+        rfiCode: revCode,
+        clientRfiVersion: 1,
+        decision: 'Approved',
+        deviceCapturedAt: new Date().toISOString(),
+        gps: { lat: 28.6139, lng: 77.209 },
+      });
+    expect(lateApprove.status).toBe(201);
+    expect(lateApprove.body.conflict.code).toBe('REJECTION_PRESERVED');
+    expect(lateApprove.body.rfi.status).toBe('Rejected');
+
+    const revDetail = await request(app)
+      .get(`/api/rfis/${revCode}`)
+      .set('Authorization', `Bearer ${contractorToken}`);
+    expect(revDetail.status).toBe(200);
+    expect(revDetail.body.latestInspection.decision).toBe('Rejected');
+    expect(revDetail.body.latestInspection.rejectionReason).toBe('Layer thickness short by 25mm');
+    expect(revDetail.body.conflictResolution).toContain('Rejection always wins');
   });
 
   it('flags honest times (>24h late sync / future phone clock), enforces 200m GPS rule, working-day deadline, and immutable audit log', async () => {

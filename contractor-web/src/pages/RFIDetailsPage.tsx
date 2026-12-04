@@ -41,6 +41,8 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
   };
 
   const [rfi, setRfi] = useState<ContractorRFI>(baseRfi);
+  const [rfiVersion, setRfiVersion] = useState(1);
+  const [conflictResolution, setConflictResolution] = useState<string | null>(null);
   const [closedPermanently, setClosedPermanently] = useState(false);
   const [resubmissionCount, setResubmissionCount] = useState(0);
   const [latestInspection, setLatestInspection] = useState<BackendInspectionSummary | null>(null);
@@ -72,6 +74,8 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
     fetchRFIDetailsFromBackend(baseRfi.id)
       .then((detail) => {
         setRfi(detail.rfi);
+        setRfiVersion(detail.version);
+        setConflictResolution(detail.conflictResolution);
         setEditDescription(detail.rfi.description);
         setClosedPermanently(detail.closedPermanently);
         setResubmissionCount(detail.resubmissionCount);
@@ -369,6 +373,20 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                   Engineering Team Review
                 </span>
               </div>
+
+              {conflictResolution && (
+                <div className="mx-6 mt-5 bg-warning-container border border-warning/30 rounded-lg p-4 flex items-start gap-3">
+                  <span className="material-symbols-outlined text-xl text-on-warning-container shrink-0">
+                    call_split
+                  </span>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[13px] font-semibold text-on-warning-container">
+                      Conflict Detected &amp; Resolved by Server Rule
+                    </span>
+                    <p className="text-[13px] text-on-warning-container">{conflictResolution}</p>
+                  </div>
+                </div>
+              )}
 
               {viewState === 'Submitted' && (
                 <div className="p-6 flex items-start gap-3">
@@ -688,7 +706,9 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                   <dt className="text-[12px] font-medium text-on-surface-variant">
                     Current RFI Version
                   </dt>
-                  <dd className="text-[13px] font-medium text-primary tabular-nums">v1.0</dd>
+                  <dd className="text-[13px] font-medium text-primary tabular-nums">
+                    v{rfiVersion}.0
+                  </dd>
                 </div>
               </dl>
             </section>
@@ -861,6 +881,11 @@ export default function RFIDetailsPage({ rfis, onUpdateRFI }: RFIDetailsPageProp
                       {log.actorName} ({log.actorRole}) ·{' '}
                       {new Date(log.createdAt).toLocaleString()}
                     </p>
+                    {typeof log.metadata?.resolutionMessage === 'string' && (
+                      <p className="text-[12px] text-warning mt-1 font-medium">
+                        {log.metadata.resolutionMessage}
+                      </p>
+                    )}
                   </div>
                 ))
               ) : (

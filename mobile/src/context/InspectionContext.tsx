@@ -140,6 +140,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       setIsSyncing(true);
       const remaining: OfflineSyncInspectionPayload[] = [];
       let syncedCount = 0;
+      const conflictMessages: string[] = [];
       let conflictMessage: string | undefined;
       let errorMessage: string | undefined;
 
@@ -150,13 +151,19 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
             cleanupSyncedPhotos(item.photos);
             syncedCount += 1;
             if (res.conflictResolution) {
-              conflictMessage = res.conflictResolution;
+              const labeled = `[${item.rfiCode}] ${res.conflictResolution}`;
+              if (!conflictMessages.includes(labeled)) {
+                conflictMessages.push(labeled);
+              }
             }
           } catch (err) {
             errorMessage = (err as Error).message || 'Network or server error';
             remaining.push(item);
           }
         }
+
+        conflictMessage =
+          conflictMessages.length > 0 ? conflictMessages.join('\n') : undefined;
 
         await saveSyncQueue(remaining);
         setSyncQueue(remaining);

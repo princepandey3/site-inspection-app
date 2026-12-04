@@ -264,6 +264,17 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
           </View>
         </View>
 
+        {/* Conflict Resolution Notice (when concurrent edit or dual-engineer conflict resolved) */}
+        {rfi.conflictResolution && (
+          <View style={styles.lockNotice}>
+            <MaterialIcons name="call-split" size={22} color="#855300" style={{ marginTop: 2 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.lockTitle}>Conflict Rule Applied</Text>
+              <Text style={styles.lockText}>{rfi.conflictResolution}</Text>
+            </View>
+          </View>
+        )}
+
         {/* Lock Notice */}
         <View style={styles.lockNotice}>
           <MaterialIcons name="warning" size={22} color="#855300" style={{ marginTop: 2 }} />

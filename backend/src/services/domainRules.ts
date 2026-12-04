@@ -134,6 +134,9 @@ export interface ConflictResult {
 export function resolveInspectionConflict(input: ConflictInput): ConflictResult {
   const { currentRfiStatus, currentRfiVersion, clientRfiVersion, incomingDecision } = input;
   const versionMismatch = clientRfiVersion < currentRfiVersion;
+  const versionNote = versionMismatch
+    ? ` Also detected contractor edit (v${clientRfiVersion} -> v${currentRfiVersion}) while offline.`
+    : '';
 
   if (currentRfiStatus === 'Approved' && incomingDecision === 'Rejected') {
     return {
@@ -141,7 +144,8 @@ export function resolveInspectionConflict(input: ConflictInput): ConflictResult 
       finalRfiStatus: 'Rejected',
       resolutionCode: 'REJECTION_WINS_OVER_APPROVAL',
       resolutionMessage:
-        'Conflict detected: RFI was previously Approved, but incoming offline Rejection overrides Approval (Rejection always wins).',
+        'Conflict detected: RFI was previously Approved, but incoming offline Rejection overrides Approval (Rejection always wins).' +
+        versionNote,
     };
   }
 
@@ -151,7 +155,8 @@ export function resolveInspectionConflict(input: ConflictInput): ConflictResult 
       finalRfiStatus: 'Rejected',
       resolutionCode: 'REJECTION_PRESERVED',
       resolutionMessage:
-        'Conflict detected: RFI is already Rejected. Incoming Approval was ignored because Rejection always wins.',
+        'Conflict detected: RFI is already Rejected. Incoming Approval was ignored because Rejection always wins.' +
+        versionNote,
     };
   }
 
@@ -161,7 +166,7 @@ export function resolveInspectionConflict(input: ConflictInput): ConflictResult 
       finalRfiStatus: 'Rejected',
       resolutionCode: 'REJECTION_PRESERVED',
       resolutionMessage:
-        'Concurrent inspection detected: RFI remains Rejected.',
+        'Concurrent inspection detected: RFI remains Rejected.' + versionNote,
     };
   }
 
@@ -171,7 +176,8 @@ export function resolveInspectionConflict(input: ConflictInput): ConflictResult 
       finalRfiStatus: 'Approved',
       resolutionCode: 'DUPLICATE_APPROVAL_PRESERVED',
       resolutionMessage:
-        'Concurrent inspection detected: Another engineer already approved this RFI.',
+        'Concurrent inspection detected: Another engineer already approved this RFI.' +
+        versionNote,
     };
   }
 

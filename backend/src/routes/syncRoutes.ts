@@ -126,41 +126,64 @@ router.post(
 
       const prevRfiStatus = rfi.status;
 
-      const inspection = await Inspection.create({
-        clientInspectionId,
-        rfiId: rfi._id,
-        rfiCode: rfi.rfiCode,
-        inspectorId: req.user!.userId,
-        inspectorName: req.user!.name,
-        rfiVersionAtInspection: clientRfiVersion,
-        notes,
-        decision,
-        rejectionReason: decision === 'Rejected' ? rejectionReason?.trim() : undefined,
-        gps: {
-          lat: gps.lat,
-          lng: gps.lng,
-          accuracyMeters: gps.accuracyMeters,
-          distanceFromTargetMeters: gpsCheck.distanceFromTargetMeters,
-          outOfBoundsFlag: gpsCheck.outOfBoundsFlag,
-          deviationReason: gps.deviationReason,
-        },
-        deviceCapturedAt: capturedDate,
-        serverReceivedAt,
-        clockSuspiciousFlag: timeAudit.clockSuspiciousFlag,
-        clockSkewMinutes: timeAudit.clockSkewMinutes,
-        lateSyncFlag: timeAudit.lateSyncFlag,
-        syncDelayHours: timeAudit.syncDelayHours,
-        conflictDetected: conflict.conflictDetected,
-        conflictResolution: conflict.resolutionMessage,
-        photos: [],
-      });
+      let inspection;
+      try {
+        inspection = await Inspection.create({
+          clientInspectionId,
+          rfiId: rfi._id,
+          rfiCode: rfi.rfiCode,
+          inspectorId: req.user!.userId,
+          inspectorName: req.user!.name,
+          rfiVersionAtInspection: clientRfiVersion,
+          notes,
+          decision,
+          rejectionReason: decision === 'Rejected' ? rejectionReason?.trim() : undefined,
+          gps: {
+            lat: gps.lat,
+            lng: gps.lng,
+            accuracyMeters: gps.accuracyMeters,
+            distanceFromTargetMeters: gpsCheck.distanceFromTargetMeters,
+            outOfBoundsFlag: gpsCheck.outOfBoundsFlag,
+            deviationReason: gps.deviationReason,
+          },
+          deviceCapturedAt: capturedDate,
+          serverReceivedAt,
+          clockSuspiciousFlag: timeAudit.clockSuspiciousFlag,
+          clockSkewMinutes: timeAudit.clockSkewMinutes,
+          lateSyncFlag: timeAudit.lateSyncFlag,
+          syncDelayHours: timeAudit.syncDelayHours,
+          conflictDetected: conflict.conflictDetected,
+          conflictResolution: conflict.resolutionMessage,
+          photos: [],
+        });
+      } catch (createErr) {
+        if ((createErr as { code?: number })?.code === 11000) {
+          const dup = await Inspection.findOne({ clientInspectionId });
+          if (dup) {
+            const currentRfi = await RFI.findById(dup.rfiId);
+            res.status(200).json({
+              inspection: dup,
+              rfi: currentRfi,
+              deduplicated: true,
+              conflict: {
+                detected: dup.conflictDetected,
+                resolution: dup.conflictResolution,
+              },
+            });
+            return;
+          }
+        }
+        throw createErr;
+      }
 
       // 6. Apply resolved status to RFI + Variant D (3rd rejection closes permanently)
       rfi.status = conflict.finalRfiStatus;
       rfi.lockedForContractorEdit = true;
       rfi.inspectedAt = rfi.inspectedAt ?? capturedDate;
-      rfi.decisionAt = serverReceivedAt;
-      rfi.activeInspectionId = inspection._id as mongoose.Types.ObjectId;
+      if (conflict.resolutionCode !== 'REJECTION_PRESERVED' || !rfi.activeInspectionId) {
+        rfi.decisionAt = serverReceivedAt;
+        rfi.activeInspectionId = inspection._id as mongoose.Types.ObjectId;
+      }
       if (conflict.finalRfiStatus === 'Rejected' && rfi.resubmissionCount >= 2) {
         rfi.closedPermanently = true;
       }
@@ -268,6 +291,7 @@ router.post(
       }
 
       let storedUrl = (req.body?.url as string) || `/uploads/${clientPhotoId}.jpg`;
+      let createdAssetId: mongoose.Types.ObjectId | null = null;
       if (req.file) {
         const asset = await MediaAsset.create({
           filename: req.file.originalname || 'site_photo.jpg',
@@ -275,6 +299,7 @@ router.post(
           sizeBytes: req.file.size,
           data: req.file.buffer,
         });
+        createdAssetId = asset._id as mongoose.Types.ObjectId;
         storedUrl = `/api/media/${String(asset._id)}`;
       }
 
@@ -301,6 +326,9 @@ router.post(
       );
 
       if (!updatedInspection) {
+        if (createdAssetId) {
+          await MediaAsset.deleteOne({ _id: createdAssetId }).catch(() => {});
+        }
         const latest = await Inspection.findById(inspection._id);
         const dup = latest?.photos.find((p) => p.clientPhotoId === clientPhotoId) ?? newPhoto;
         res.status(200).json({

@@ -31,6 +31,8 @@ export interface RFIItem {
   version?: number;
   targetLat?: number;
   targetLng?: number;
+  conflictResolution?: string;
+  rejectionReason?: string;
   contractorPhotos?: ContractorPhotoItem[];
 }
 

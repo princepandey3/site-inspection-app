@@ -128,10 +128,20 @@ export async function fetchAssignedRFIsFromBackend(): Promise<RFIItem[]> {
 }
 
 export async function fetchMobileRFIDetail(rfiCode: string): Promise<RFIItem | null> {
-  const data = await mobileFetch<{ rfi: Record<string, unknown> }>(
-    `/rfis/${encodeURIComponent(rfiCode)}`
-  );
-  return data.rfi ? mapBackendRfiToMobile(data.rfi) : null;
+  const data = await mobileFetch<{
+    rfi: Record<string, unknown>;
+    conflictResolution?: string | null;
+    latestInspection?: { rejectionReason?: string; conflictResolution?: string } | null;
+  }>(`/rfis/${encodeURIComponent(rfiCode)}`);
+  if (!data.rfi) return null;
+  const mapped = mapBackendRfiToMobile(data.rfi);
+  const conflictNote =
+    data.conflictResolution || data.latestInspection?.conflictResolution || undefined;
+  return {
+    ...mapped,
+    conflictResolution: conflictNote,
+    rejectionReason: data.latestInspection?.rejectionReason || undefined,
+  };
 }
 
 export async function fetchEngineerDashboardFromBackend() {

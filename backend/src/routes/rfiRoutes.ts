@@ -92,11 +92,18 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
     }
 
     const inspections = await Inspection.find({ rfiId: rfi._id }).sort({ serverReceivedAt: -1 });
+    const latestInspection =
+      (rfi.activeInspectionId &&
+        inspections.find((i) => String(i._id) === String(rfi.activeInspectionId))) ||
+      inspections[0] ||
+      null;
+    const conflictInspection = inspections.find((i) => i.conflictDetected) ?? null;
     const auditLogs = await AuditLog.find({ rfiId: rfi._id }).sort({ createdAt: -1 });
 
     res.json({
       rfi: serializeRfi(rfi),
-      latestInspection: inspections[0] ?? null,
+      latestInspection,
+      conflictResolution: conflictInspection?.conflictResolution ?? null,
       inspections,
       auditLogs,
     });

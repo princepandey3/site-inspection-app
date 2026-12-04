@@ -43,7 +43,7 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
 
     const remaining: OfflineSyncInspectionPayload[] = [];
     let syncedCount = 0;
-    let conflictMessage: string | undefined;
+    const conflictMessages: string[] = [];
 
     for (const item of queue) {
       try {
@@ -51,12 +51,18 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
         cleanupSyncedPhotos(item.photos);
         syncedCount += 1;
         if (res.conflictResolution) {
-          conflictMessage = res.conflictResolution;
+          const labeled = `[${item.rfiCode}] ${res.conflictResolution}`;
+          if (!conflictMessages.includes(labeled)) {
+            conflictMessages.push(labeled);
+          }
         }
       } catch {
         remaining.push(item);
       }
     }
+
+    const conflictMessage =
+      conflictMessages.length > 0 ? conflictMessages.join('\n') : undefined;
 
     await saveSyncQueue(remaining);
 

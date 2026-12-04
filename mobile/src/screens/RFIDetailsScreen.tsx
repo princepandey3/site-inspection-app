@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { spacing } from '../theme/theme';
@@ -25,6 +26,7 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
   const { rfis, isOnline } = useInspectionStore();
   const cachedRfi = rfis.find((item) => item.id === rfiId) || rfis[0];
   const [liveRfi, setLiveRfi] = useState(cachedRfi);
+  const [failedPhotoKeys, setFailedPhotoKeys] = useState<Record<string, boolean>>({});
   const [previewPhoto, setPreviewPhoto] = useState<{
     url: string;
     title: string;
@@ -32,23 +34,37 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
   } | null>(null);
 
   useEffect(() => {
-    setLiveRfi(cachedRfi);
+    setLiveRfi((prev) => ({
+      ...cachedRfi,
+      engineerPhotos: prev?.id === cachedRfi.id ? prev.engineerPhotos : cachedRfi.engineerPhotos,
+      conflictResolution:
+        prev?.id === cachedRfi.id ? prev.conflictResolution : cachedRfi.conflictResolution,
+      rejectionReason:
+        prev?.id === cachedRfi.id ? prev.rejectionReason : cachedRfi.rejectionReason,
+      inspectionNotes:
+        prev?.id === cachedRfi.id ? prev.inspectionNotes : cachedRfi.inspectionNotes,
+    }));
   }, [cachedRfi]);
 
-  useEffect(() => {
-    if (!isOnline || !rfiId) return;
-    let active = true;
-    fetchMobileRFIDetail(rfiId)
-      .then((fresh) => {
-        if (active && fresh) setLiveRfi(fresh);
-      })
-      .catch(() => {
-        // Offline / fallback to cached RFI
-      });
-    return () => {
-      active = false;
-    };
-  }, [rfiId, isOnline]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isOnline || !rfiId) return;
+      let active = true;
+      fetchMobileRFIDetail(rfiId)
+        .then((fresh) => {
+          if (active && fresh) {
+            setLiveRfi(fresh);
+            setFailedPhotoKeys({});
+          }
+        })
+        .catch(() => {
+          // Offline / fallback to cached RFI
+        });
+      return () => {
+        active = false;
+      };
+    }, [rfiId, isOnline])
+  );
 
   const rfi = liveRfi;
   const contractorPhotos = rfi.contractorPhotos ?? [];
@@ -68,41 +84,65 @@ export default function RFIDetailsScreen({ route, navigation }: Props) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.photosRail}
     >
-      {items.map((photo, idx) => (
-        <TouchableOpacity
-          key={`${photo.clientPhotoId}-${idx}`}
-          style={styles.photoCard}
-          activeOpacity={0.85}
-          onPress={() =>
-            setPreviewPhoto({
-              url: photo.url,
-              title: photo.title,
-              subtitle: photo.chainageTag || rfi.chainage,
-            })
-          }
-        >
-          <View style={styles.photoThumb}>
-            <Image
-              source={{ uri: photo.url }}
-              style={styles.photoImg}
-              resizeMode="cover"
-            />
-            <View style={styles.chainagePill}>
-              <Text style={styles.chainagePillText}>
-                {photo.chainageTag || rfi.chainage}
+      {items.map((photo, idx) => {
+        const photoKey = `${photo.clientPhotoId}-${idx}`;
+        const failed = Boolean(failedPhotoKeys[photoKey]);
+        return (
+          <TouchableOpacity
+            key={photoKey}
+            style={styles.photoCard}
+            activeOpacity={0.85}
+            onPress={() =>
+              setPreviewPhoto({
+                url: photo.url,
+                title: photo.title,
+                subtitle: photo.chainageTag || rfi.chainage,
+              })
+            }
+          >
+            <View style={styles.photoThumb}>
+              {failed ? (
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: 8,
+                  }}
+                >
+                  <MaterialIcons name="broken-image" size={28} color="#45464d" />
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#45464d' }}>
+                    Photo unavailable
+                  </Text>
+                </View>
+              ) : (
+                <Image
+                  source={{ uri: photo.url }}
+                  style={styles.photoImg}
+                  resizeMode="cover"
+                  onError={() =>
+                    setFailedPhotoKeys((prev) => ({ ...prev, [photoKey]: true }))
+                  }
+                />
+              )}
+              <View style={styles.chainagePill}>
+                <Text style={styles.chainagePillText}>
+                  {photo.chainageTag || rfi.chainage}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.photoInfo}>
+              <Text style={styles.photoTitle} numberOfLines={1}>
+                {photo.title}
+              </Text>
+              <Text style={styles.photoSub} numberOfLines={1}>
+                {photo.filename}
               </Text>
             </View>
-          </View>
-          <View style={styles.photoInfo}>
-            <Text style={styles.photoTitle} numberOfLines={1}>
-              {photo.title}
-            </Text>
-            <Text style={styles.photoSub} numberOfLines={1}>
-              {photo.filename}
-            </Text>
-          </View>
-        </TouchableOpacity>
-      ))}
+          </TouchableOpacity>
+        );
+      })}
     </ScrollView>
   );
 

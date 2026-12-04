@@ -275,7 +275,7 @@ export async function syncSingleInspection(item: OfflineSyncInspectionPayload): 
         body: JSON.stringify({
           clientPhotoId: photo.clientPhotoId,
           filename: photo.filename,
-          url: photo.localUri.startsWith('http') ? photo.localUri : `/uploads/${photo.filename}`,
+          ...(photo.localUri.startsWith('http') ? { url: photo.localUri } : {}),
           chainageTag: photo.chainageTag,
           label: photo.label,
         }),

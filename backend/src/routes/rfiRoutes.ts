@@ -91,7 +91,41 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
       return;
     }
 
-    const inspections = await Inspection.find({ rfiId: rfi._id }).sort({ serverReceivedAt: -1 });
+    const rawInspections = await Inspection.find({ rfiId: rfi._id }).sort({ serverReceivedAt: -1 });
+    const validPhotoUrlById = new Map<string, string>();
+    for (const insp of rawInspections) {
+      for (const p of insp.photos) {
+        if (p.clientPhotoId && p.url && (p.url.includes('/api/media/') || p.url.startsWith('http'))) {
+          const normalized = p.url.includes('/api/media/')
+            ? `/api/media/${p.url.split('/api/media/')[1]}`
+            : p.url;
+          if (!validPhotoUrlById.has(p.clientPhotoId) || normalized.startsWith('/api/media/')) {
+            validPhotoUrlById.set(p.clientPhotoId, normalized);
+          }
+        }
+      }
+    }
+
+    const repairInspection = (insp: (typeof rawInspections)[number]) => {
+      const obj = insp.toObject();
+      const seen = new Set<string>();
+      obj.photos = (obj.photos || [])
+        .filter((p) => {
+          if (!p.clientPhotoId || seen.has(p.clientPhotoId)) return false;
+          seen.add(p.clientPhotoId);
+          return true;
+        })
+        .map((p) => {
+          const betterUrl = validPhotoUrlById.get(p.clientPhotoId);
+          if (betterUrl && (!p.url || p.url.startsWith('/uploads/') || p.url.startsWith('http'))) {
+            return { ...p, url: betterUrl };
+          }
+          return p;
+        });
+      return obj;
+    };
+
+    const inspections = rawInspections.map(repairInspection);
     const latestInspection =
       (rfi.activeInspectionId &&
         inspections.find((i) => String(i._id) === String(rfi.activeInspectionId))) ||

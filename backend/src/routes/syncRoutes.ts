@@ -290,7 +290,26 @@ router.post(
         return;
       }
 
-      let storedUrl = (req.body?.url as string) || `/uploads/${clientPhotoId}.jpg`;
+      let storedUrl = (req.body?.url as string) || '';
+      if ((!req.file && (!storedUrl || storedUrl.startsWith('/uploads/')))) {
+        const priorInspections = await Inspection.find({ rfiId: inspection.rfiId }).select('photos');
+        for (const prior of priorInspections) {
+          const priorMatch = prior.photos.find(
+            (p) =>
+              p.clientPhotoId === clientPhotoId &&
+              p.url &&
+              (p.url.includes('/api/media/') || p.url.startsWith('http'))
+          );
+          if (priorMatch) {
+            storedUrl = priorMatch.url;
+            break;
+          }
+        }
+      }
+      if (!storedUrl && !req.file) {
+        storedUrl = `/uploads/${clientPhotoId}.jpg`;
+      }
+
       let createdAssetId: mongoose.Types.ObjectId | null = null;
       if (req.file) {
         const asset = await MediaAsset.create({
